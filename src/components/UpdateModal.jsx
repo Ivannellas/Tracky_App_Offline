@@ -10,7 +10,16 @@ const FINANCIAL_MICRO_TIPS = [
   'Tip: Small daily extras like snacks or delivery add up fast.',
   'Tip: Check your remaining window budget before dining out.',
   'Tip: Keep an emergency buffer separate from everyday wallet cash.',
+  'Fact: Small recurring leaks often hide in delivery fees and add-ons.',
 ];
+
+function getStageCaption(percent, isComplete) {
+  if (isComplete) return 'Ready!';
+  if (percent < 20) return 'Starting...';
+  if (percent < 50) return 'Building momentum...';
+  if (percent < 80) return 'Halfway & rolling...';
+  return 'Almost there...';
+}
 
 export default function UpdateModal({ visible, updateInfo, currentVersion, onClose }) {
   const { theme } = useContext(ThemeContext);
@@ -19,15 +28,54 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
   const [errorMessage, setErrorMessage] = useState('');
   const [trackWidth, setTrackWidth] = useState(260);
   const [tipIndex, setTipIndex] = useState(0);
+  const [vaultTaps, setVaultTaps] = useState(0);
 
   const animatedRatio = useRef(new Animated.Value(0)).current;
   const vaultScale = useRef(new Animated.Value(1)).current;
   const sparkleOpacity = useRef(new Animated.Value(0)).current;
   const tipOpacity = useRef(new Animated.Value(1)).current;
+  const popTranslateY = useRef(new Animated.Value(0)).current;
+  const popOpacity = useRef(new Animated.Value(0)).current;
   const lastMilestoneRef = useRef(0);
 
   const percent = Math.max(0, Math.min(100, Math.round(progress * 100)));
   const isComplete = percent >= 100;
+
+  const triggerVaultBounce = (withFloatingPop = false) => {
+    Animated.sequence([
+      Animated.spring(vaultScale, {
+        toValue: 1.22,
+        friction: 4,
+        tension: 170,
+        useNativeDriver: true,
+      }),
+      Animated.spring(vaultScale, {
+        toValue: 1,
+        friction: 5,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+    ]).start();
+
+    if (withFloatingPop) {
+      popTranslateY.setValue(0);
+      popOpacity.setValue(1);
+      Animated.parallel([
+        Animated.timing(popTranslateY, {
+          toValue: -18,
+          duration: 520,
+          easing: Easing.out(Easing.quad),
+          useNativeDriver: true,
+        }),
+        Animated.timing(popOpacity, {
+          toValue: 0,
+          duration: 520,
+          easing: Easing.in(Easing.quad),
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+  };
 
   useEffect(() => {
     if (!visible) {
@@ -35,13 +83,16 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
       setProgress(0);
       setErrorMessage('');
       setTipIndex(0);
+      setVaultTaps(0);
       lastMilestoneRef.current = 0;
       animatedRatio.setValue(0);
       vaultScale.setValue(1);
       sparkleOpacity.setValue(0);
       tipOpacity.setValue(1);
+      popTranslateY.setValue(0);
+      popOpacity.setValue(0);
     }
-  }, [visible, animatedRatio, vaultScale, sparkleOpacity, tipOpacity]);
+  }, [visible, animatedRatio, vaultScale, sparkleOpacity, tipOpacity, popTranslateY, popOpacity]);
 
   useEffect(() => {
     if (!isDownloading) return undefined;
@@ -60,20 +111,7 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
     const milestone = Math.floor(currentPercent / 15);
     if (milestone > lastMilestoneRef.current || currentPercent >= 100) {
       lastMilestoneRef.current = milestone;
-      Animated.sequence([
-        Animated.spring(vaultScale, {
-          toValue: 1.2,
-          friction: 4,
-          tension: 160,
-          useNativeDriver: true,
-        }),
-        Animated.spring(vaultScale, {
-          toValue: 1,
-          friction: 5,
-          tension: 120,
-          useNativeDriver: true,
-        }),
-      ]).start();
+      triggerVaultBounce(currentPercent >= 100);
     }
 
     if (currentPercent >= 100) {
@@ -93,7 +131,7 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
     } else {
       sparkleOpacity.setValue(0);
     }
-  }, [progress, isDownloading, animatedRatio, vaultScale, sparkleOpacity]);
+  }, [progress, isDownloading, animatedRatio, sparkleOpacity]);
 
   useEffect(() => {
     if (!isDownloading || isComplete) return undefined;
@@ -118,11 +156,17 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
 
   if (!updateInfo) return null;
 
+  const handleVaultPress = () => {
+    setVaultTaps((prev) => prev + 1);
+    triggerVaultBounce(true);
+  };
+
   const handleStartUpdate = async () => {
     if (isDownloading) return;
     setErrorMessage('');
     setIsDownloading(true);
     setProgress(0);
+    setVaultTaps(0);
     lastMilestoneRef.current = 0;
     animatedRatio.setValue(0);
 
@@ -157,6 +201,8 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
     inputRange: [0, 1],
     outputRange: ['0deg', '720deg'],
   });
+
+  const stageCaption = getStageCaption(percent, isComplete);
 
   return (
     <Modal
@@ -206,25 +252,53 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
                   <Text style={[styles.progressPercent, { color: isComplete ? '#10B981' : theme.primary }]}>
                     {percent}%
                   </Text>
+                  <Text style={[styles.stageTag, { color: theme.subText }]}>
+                    · {stageCaption}
+                  </Text>
                 </View>
 
                 <View style={styles.vaultContainer}>
                   <Animated.View
+                    pointerEvents="none"
                     style={[
-                      styles.vaultBadge,
+                      styles.floatingPop,
                       {
-                        backgroundColor: isComplete ? 'rgba(16, 185, 129, 0.16)' : theme.inputBg,
-                        borderColor: isComplete ? '#10B981' : theme.border,
-                        transform: [{ scale: vaultScale }],
+                        opacity: popOpacity,
+                        transform: [{ translateY: popTranslateY }],
                       },
                     ]}
                   >
-                    <Ionicons
-                      name={isComplete ? 'checkmark-circle' : 'wallet-outline'}
-                      size={15}
-                      color={isComplete ? '#10B981' : theme.primary}
-                    />
+                    <Text style={styles.floatingPopText}>+₱</Text>
                   </Animated.View>
+
+                  <TouchableOpacity
+                    onPress={handleVaultPress}
+                    activeOpacity={0.8}
+                    accessibilityLabel="Tap vault badge"
+                  >
+                    <Animated.View
+                      style={[
+                        styles.vaultBadge,
+                        {
+                          backgroundColor: isComplete ? 'rgba(16, 185, 129, 0.16)' : theme.inputBg,
+                          borderColor: isComplete ? '#10B981' : theme.border,
+                          transform: [{ scale: vaultScale }],
+                        },
+                      ]}
+                    >
+                      <Ionicons
+                        name={isComplete ? 'checkmark-circle' : 'wallet-outline'}
+                        size={15}
+                        color={isComplete ? '#10B981' : theme.primary}
+                      />
+                    </Animated.View>
+                  </TouchableOpacity>
+
+                  {vaultTaps > 0 && !isComplete && (
+                    <Text style={[styles.tapCounter, { color: theme.subText }]}>
+                      x{vaultTaps}
+                    </Text>
+                  )}
 
                   <Animated.View
                     pointerEvents="none"
@@ -399,8 +473,9 @@ const styles = StyleSheet.create({
   statusLeft: {
     flexDirection: 'row',
     alignItems: 'baseline',
-    gap: 6,
+    gap: 5,
     flexShrink: 1,
+    flexWrap: 'wrap',
   },
   progressLabel: {
     fontSize: 12,
@@ -410,8 +485,15 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
   },
+  stageTag: {
+    fontSize: 10.5,
+    fontWeight: '500',
+  },
   vaultContainer: {
     position: 'relative',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
     marginLeft: 8,
   },
   vaultBadge: {
@@ -421,6 +503,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  tapCounter: {
+    fontSize: 10,
+    fontWeight: '700',
+  },
+  floatingPop: {
+    position: 'absolute',
+    top: -10,
+    left: 4,
+    zIndex: 4,
+  },
+  floatingPopText: {
+    color: '#F59E0B',
+    fontSize: 11,
+    fontWeight: '800',
   },
   sparkleBadge: {
     position: 'absolute',
@@ -437,14 +534,16 @@ const styles = StyleSheet.create({
   progressFill: {
     height: '100%',
     borderRadius: 4,
+    zIndex: 1,
   },
   rollingCoin: {
     position: 'absolute',
     left: 0,
+    zIndex: 2,
     borderWidth: 2,
     justifyContent: 'center',
     alignItems: 'center',
-    elevation: 3,
+    elevation: 4,
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 1 },
     shadowOpacity: 0.2,
