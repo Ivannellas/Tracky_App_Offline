@@ -20,6 +20,19 @@ const PAYDAY_REMINDERS_STORAGE_KEY = '@trackly_payday_reminders_enabled';
 const EXPENSE_REMINDERS_STORAGE_KEY = '@trackly_expense_reminders_enabled';
 const ADVICE_REMINDERS_STORAGE_KEY = '@trackly_financial_advice_enabled';
 
+// Converts 12:25 PM PH time (UTC+8) to the device's local hour and minute.
+function getLocalTimeForPhTime(phHour, phMinute) {
+  const phTotalMinutes = phHour * 60 + phMinute;
+  const utcTotalMinutes = (((phTotalMinutes - 8 * 60) % 1440) + 1440) % 1440;
+  const deviceOffsetMinutes = -new Date().getTimezoneOffset();
+  const localTotalMinutes = (((utcTotalMinutes + deviceOffsetMinutes) % 1440) + 1440) % 1440;
+
+  return {
+    hour: Math.floor(localTotalMinutes / 60),
+    minute: localTotalMinutes % 60,
+  };
+}
+
 export default function SettingsScreen({ onOpenCategoryManager }) {
   const { theme, themeMode, changeTheme } = useContext(ThemeContext);
   const { hasPinSet, lockApp, removePin } = useContext(AuthContext);
@@ -79,7 +92,8 @@ export default function SettingsScreen({ onOpenCategoryManager }) {
           await scheduleTwiceDailyExpenseReminders();
         }
         if (adviceActive) {
-          await scheduleDailyFinancialAdvice(9, 30);
+          const { hour, minute } = getLocalTimeForPhTime(12, 25);
+          await scheduleDailyFinancialAdvice(hour, minute);
         }
       } catch (error) {
         console.log('Failed to load reminder preferences:', error);
@@ -193,7 +207,8 @@ export default function SettingsScreen({ onOpenCategoryManager }) {
 
     try {
       if (nextValue) {
-        const result = await scheduleDailyFinancialAdvice(9, 30);
+        const { hour, minute } = getLocalTimeForPhTime(12, 25);
+        const result = await scheduleDailyFinancialAdvice(hour, minute);
         if (!result.ok) {
           setAdviceRemindersEnabled(false);
           await AsyncStorage.setItem(ADVICE_REMINDERS_STORAGE_KEY, JSON.stringify(false));
@@ -213,7 +228,7 @@ export default function SettingsScreen({ onOpenCategoryManager }) {
         setModalConfig({
           visible: true,
           title: 'Daily Advice Active',
-          message: 'You will get a fresh financial tip once a day.',
+          message: 'You will get a fresh financial tip every day.',
           confirmText: 'OK',
           isDanger: false,
           onConfirm: hideCustomModal,
@@ -508,7 +523,7 @@ export default function SettingsScreen({ onOpenCategoryManager }) {
               <Ionicons name="notifications-outline" size={16} color={theme.primary} />
             </View>
             <View style={styles.actionTextContainer}>
-              <Text style={[styles.actionTitle, { color: theme.text }]}>Bi-Monthly Payday Nudges</Text>
+              <Text style={[styles.actionTitle, { color: theme.text }]}>Bi-Monthly Payday Reminders</Text>
               <Text style={[styles.actionSubtitle, { color: theme.subText }]}>
                 Remind me to save on the 1st & 16th.
               </Text>
@@ -548,7 +563,7 @@ export default function SettingsScreen({ onOpenCategoryManager }) {
             <View style={styles.actionTextContainer}>
               <Text style={[styles.actionTitle, { color: theme.text }]}>Daily Financial Advice</Text>
               <Text style={[styles.actionSubtitle, { color: theme.subText }]}>
-                Unique money tip once a day at 9:30 AM
+                Unique money tip daily at 12:25 PM PH time.
               </Text>
             </View>
             <Switch

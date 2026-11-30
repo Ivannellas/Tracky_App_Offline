@@ -284,9 +284,9 @@ export async function scheduleTwiceDailyExpenseReminders(
 }
 
 /**
- * Schedules a daily financial advice notification (2:30 PM by default) with shuffled non-repeating tips.
+ * Schedules a daily financial advice notification (12:25 PM by default) with shuffled non-repeating tips.
  */
-export async function scheduleDailyFinancialAdvice(hour = 14, minute = 30) {
+export async function scheduleDailyFinancialAdvice(hour = 12, minute = 25) {
   const ready = await initNotificationHandler();
   if (!ready) {
     return { ok: false, reason: 'Notifications are not supported in this current runtime.' };

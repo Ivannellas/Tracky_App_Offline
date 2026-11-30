@@ -1,14 +1,120 @@
-import React, { useState, useContext } from 'react';
-import { StyleSheet, Text, View, Modal, TouchableOpacity } from 'react-native';
+import React, { useState, useEffect, useRef, useContext } from 'react';
+import { StyleSheet, Text, View, Modal, TouchableOpacity, Animated, Easing } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { ThemeContext } from '../context/ThemeContext';
 import { downloadAndInstallApk } from '../api/updateChecker';
 
+const FINANCIAL_MICRO_TIPS = [
+  'Tip: Pay yourself first on payday before daily spending starts.',
+  'Tip: Pause 24 hours on unplanned buys over ₱500.',
+  'Tip: Small daily extras like snacks or delivery add up fast.',
+  'Tip: Check your remaining window budget before dining out.',
+  'Tip: Keep an emergency buffer separate from everyday wallet cash.',
+];
+
 export default function UpdateModal({ visible, updateInfo, currentVersion, onClose }) {
   const { theme } = useContext(ThemeContext);
   const [isDownloading, setIsDownloading] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const [progress, setProgress] = useState(0); // 0 to 1
   const [errorMessage, setErrorMessage] = useState('');
+  const [trackWidth, setTrackWidth] = useState(260);
+  const [tipIndex, setTipIndex] = useState(0);
+
+  const animatedRatio = useRef(new Animated.Value(0)).current;
+  const vaultScale = useRef(new Animated.Value(1)).current;
+  const sparkleOpacity = useRef(new Animated.Value(0)).current;
+  const tipOpacity = useRef(new Animated.Value(1)).current;
+  const lastMilestoneRef = useRef(0);
+
+  const percent = Math.max(0, Math.min(100, Math.round(progress * 100)));
+  const isComplete = percent >= 100;
+
+  useEffect(() => {
+    if (!visible) {
+      setIsDownloading(false);
+      setProgress(0);
+      setErrorMessage('');
+      setTipIndex(0);
+      lastMilestoneRef.current = 0;
+      animatedRatio.setValue(0);
+      vaultScale.setValue(1);
+      sparkleOpacity.setValue(0);
+      tipOpacity.setValue(1);
+    }
+  }, [visible, animatedRatio, vaultScale, sparkleOpacity, tipOpacity]);
+
+  useEffect(() => {
+    if (!isDownloading) return undefined;
+
+    const clampedRatio = Math.max(0, Math.min(1, Number(progress) || 0));
+    const currentPercent = Math.round(clampedRatio * 100);
+
+    Animated.timing(animatedRatio, {
+      toValue: clampedRatio,
+      duration: 160,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: false,
+    }).start();
+
+    // Bounce the mini vault every ~15% milestone or when hitting 100%
+    const milestone = Math.floor(currentPercent / 15);
+    if (milestone > lastMilestoneRef.current || currentPercent >= 100) {
+      lastMilestoneRef.current = milestone;
+      Animated.sequence([
+        Animated.spring(vaultScale, {
+          toValue: 1.2,
+          friction: 4,
+          tension: 160,
+          useNativeDriver: true,
+        }),
+        Animated.spring(vaultScale, {
+          toValue: 1,
+          friction: 5,
+          tension: 120,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    }
+
+    if (currentPercent >= 100) {
+      Animated.sequence([
+        Animated.timing(sparkleOpacity, {
+          toValue: 1,
+          duration: 180,
+          useNativeDriver: true,
+        }),
+        Animated.delay(800),
+        Animated.timing(sparkleOpacity, {
+          toValue: 0.7,
+          duration: 250,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    } else {
+      sparkleOpacity.setValue(0);
+    }
+  }, [progress, isDownloading, animatedRatio, vaultScale, sparkleOpacity]);
+
+  useEffect(() => {
+    if (!isDownloading || isComplete) return undefined;
+
+    const interval = setInterval(() => {
+      Animated.timing(tipOpacity, {
+        toValue: 0,
+        duration: 150,
+        useNativeDriver: true,
+      }).start(() => {
+        setTipIndex((prev) => (prev + 1) % FINANCIAL_MICRO_TIPS.length);
+        Animated.timing(tipOpacity, {
+          toValue: 1,
+          duration: 200,
+          useNativeDriver: true,
+        }).start();
+      });
+    }, 3500);
+
+    return () => clearInterval(interval);
+  }, [isDownloading, isComplete, tipOpacity]);
 
   if (!updateInfo) return null;
 
@@ -17,6 +123,8 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
     setErrorMessage('');
     setIsDownloading(true);
     setProgress(0);
+    lastMilestoneRef.current = 0;
+    animatedRatio.setValue(0);
 
     const result = await downloadAndInstallApk(updateInfo.apkUrl, (ratio) => {
       setProgress(ratio);
@@ -31,7 +139,24 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
     }
   };
 
-  const percent = Math.round(progress * 100);
+  const coinSize = 22;
+  const safeTrackWidth = Math.max(240, trackWidth);
+  const maxTravel = Math.max(0, safeTrackWidth - coinSize);
+
+  const barWidth = animatedRatio.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0%', '100%'],
+  });
+
+  const coinTranslateX = animatedRatio.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, maxTravel],
+  });
+
+  const coinRotate = animatedRatio.interpolate({
+    inputRange: [0, 1],
+    outputRange: ['0deg', '720deg'],
+  });
 
   return (
     <Modal
@@ -74,21 +199,84 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
           {isDownloading && (
             <View style={styles.progressSection}>
               <View style={styles.progressHeader}>
-                <Text style={[styles.progressLabel, { color: theme.subText }]}>
-                  Downloading APK...
-                </Text>
-                <Text style={[styles.progressPercent, { color: theme.primary }]}>
-                  {percent}%
-                </Text>
+                <View style={styles.statusLeft}>
+                  <Text style={[styles.progressLabel, { color: isComplete ? '#10B981' : theme.text }]}>
+                    {isComplete ? 'Update Ready!' : 'Downloading APK...'}
+                  </Text>
+                  <Text style={[styles.progressPercent, { color: isComplete ? '#10B981' : theme.primary }]}>
+                    {percent}%
+                  </Text>
+                </View>
+
+                <View style={styles.vaultContainer}>
+                  <Animated.View
+                    style={[
+                      styles.vaultBadge,
+                      {
+                        backgroundColor: isComplete ? 'rgba(16, 185, 129, 0.16)' : theme.inputBg,
+                        borderColor: isComplete ? '#10B981' : theme.border,
+                        transform: [{ scale: vaultScale }],
+                      },
+                    ]}
+                  >
+                    <Ionicons
+                      name={isComplete ? 'checkmark-circle' : 'wallet-outline'}
+                      size={15}
+                      color={isComplete ? '#10B981' : theme.primary}
+                    />
+                  </Animated.View>
+
+                  <Animated.View
+                    pointerEvents="none"
+                    style={[styles.sparkleBadge, { opacity: sparkleOpacity }]}
+                  >
+                    <Ionicons name="sparkles" size={12} color="#F59E0B" />
+                  </Animated.View>
+                </View>
               </View>
-              <View style={[styles.progressTrack, { backgroundColor: theme.inputBg }]}>
-                <View
+
+              <View
+                style={[styles.progressTrack, { backgroundColor: theme.inputBg }]}
+                onLayout={(e) => {
+                  const w = e.nativeEvent.layout.width;
+                  if (w > 0) setTrackWidth(w);
+                }}
+              >
+                <Animated.View
                   style={[
                     styles.progressFill,
-                    { backgroundColor: theme.primary, width: `${percent}%` },
+                    {
+                      backgroundColor: isComplete ? '#10B981' : theme.primary,
+                      width: barWidth,
+                    },
                   ]}
                 />
+
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    styles.rollingCoin,
+                    {
+                      width: coinSize,
+                      height: coinSize,
+                      borderRadius: coinSize / 2,
+                      backgroundColor: isComplete ? '#10B981' : '#F59E0B',
+                      borderColor: isComplete ? '#D1FAE5' : '#FEF3C7',
+                      transform: [{ translateX: coinTranslateX }, { rotate: coinRotate }],
+                    },
+                  ]}
+                >
+                  <Text style={styles.coinSymbol}>₱</Text>
+                </Animated.View>
               </View>
+
+              <Animated.View style={[styles.tipContainer, { opacity: isComplete ? 1 : tipOpacity }]}>
+                <Text style={[styles.tipText, { color: theme.subText }]} numberOfLines={2}>
+                  {isComplete
+                    ? 'Launching installer—your Trackly data stays safe.'
+                    : FINANCIAL_MICRO_TIPS[tipIndex]}
+                </Text>
+              </Animated.View>
             </View>
           )}
 
@@ -110,14 +298,21 @@ export default function UpdateModal({ visible, updateInfo, currentVersion, onClo
             <TouchableOpacity
               style={[
                 styles.updateBtn,
-                { backgroundColor: theme.primary, opacity: isDownloading ? 0.75 : 1 },
+                {
+                  backgroundColor: isComplete ? '#10B981' : theme.primary,
+                  opacity: isDownloading ? 0.85 : 1,
+                },
               ]}
               onPress={handleStartUpdate}
               disabled={isDownloading}
               activeOpacity={0.85}
             >
               <Text style={styles.updateText}>
-                {isDownloading ? `Downloading (${percent}%)` : 'Update Now'}
+                {isDownloading
+                  ? isComplete
+                    ? 'Installing...'
+                    : `Downloading (${percent}%)`
+                  : 'Update Now'}
               </Text>
             </TouchableOpacity>
           </View>
@@ -192,30 +387,84 @@ const styles = StyleSheet.create({
   },
   progressSection: {
     width: '100%',
+    minWidth: 240,
     marginBottom: 16,
   },
   progressHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    marginBottom: 6,
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  statusLeft: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    gap: 6,
+    flexShrink: 1,
   },
   progressLabel: {
-    fontSize: 11,
-    fontWeight: '600',
+    fontSize: 12,
+    fontWeight: '700',
   },
   progressPercent: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '700',
+  },
+  vaultContainer: {
+    position: 'relative',
+    marginLeft: 8,
+  },
+  vaultBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sparkleBadge: {
+    position: 'absolute',
+    top: -6,
+    right: -6,
   },
   progressTrack: {
     width: '100%',
     height: 8,
     borderRadius: 4,
-    overflow: 'hidden',
+    justifyContent: 'center',
+    overflow: 'visible',
   },
   progressFill: {
     height: '100%',
     borderRadius: 4,
+  },
+  rollingCoin: {
+    position: 'absolute',
+    left: 0,
+    borderWidth: 2,
+    justifyContent: 'center',
+    alignItems: 'center',
+    elevation: 3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.2,
+    shadowRadius: 2,
+  },
+  coinSymbol: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '800',
+    lineHeight: 13,
+  },
+  tipContainer: {
+    minHeight: 28,
+    justifyContent: 'center',
+    marginTop: 10,
+  },
+  tipText: {
+    fontSize: 11,
+    lineHeight: 15,
+    textAlign: 'center',
   },
   errorText: {
     color: '#EF4444',

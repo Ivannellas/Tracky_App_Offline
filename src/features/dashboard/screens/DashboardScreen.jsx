@@ -22,6 +22,7 @@ export default function DashboardScreen({ onOpenCalendar }) {
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState('');
   const [filterType, setFilterType] = useState('all');
+  const [selectedWalletId, setSelectedWalletId] = useState(null);
 
   // Limit State
   const [showAllTransactions, setShowAllTransactions] = useState(false);
@@ -65,6 +66,11 @@ export default function DashboardScreen({ onOpenCalendar }) {
     setRecentTransactions(getAllTransactions());
   };
 
+  const resetWalletFilter = () => {
+    setShowAllTransactions(false);
+    setSelectedWalletId(null);
+  };
+
   const handleEdit = (item) => {
     setSelectedTx(item);
     setEditModalVisible(true);
@@ -87,7 +93,14 @@ export default function DashboardScreen({ onOpenCalendar }) {
     );
   };
 
-  const handleAccountPress = (account) => {
+  // Single tap toggles filtering Recent Activity by that wallet
+  const handleSelectWalletFilter = (account) => {
+    setShowAllTransactions(false);
+    setSelectedWalletId((prev) => (prev === account.id ? null : account.id));
+  };
+
+  // Long press or tapping the 3-dot icon opens wallet management options
+  const handleOpenWalletMenu = (account) => {
     setActiveWallet(account);
     setWalletActionModalVisible(true);
   };
@@ -133,13 +146,26 @@ export default function DashboardScreen({ onOpenCalendar }) {
       `Deleting "${activeWallet.name}" will remove all transactions linked to it. Continue?`,
       true,
       () => {
+        if (selectedWalletId === activeWallet.id) {
+          setSelectedWalletId(null);
+        }
         deleteAccount(activeWallet.id);
         loadDashboardData();
       }
     );
   };
 
+  const selectedWalletObj = accounts.find((a) => a.id === selectedWalletId) || null;
+
   const filteredTransactions = recentTransactions.filter((item) => {
+    const matchesWallet =
+      !selectedWalletId ||
+      item.account_id === selectedWalletId ||
+      item.to_account_id === selectedWalletId ||
+      (selectedWalletObj &&
+        (item.account_name === selectedWalletObj.name ||
+          item.to_account_name === selectedWalletObj.name));
+
     const matchesType = filterType === 'all' || item.type === filterType;
     const query = searchQuery.toLowerCase();
     const matchesSearch = 
@@ -148,7 +174,7 @@ export default function DashboardScreen({ onOpenCalendar }) {
       item.to_account_name?.toLowerCase().includes(query) ||
       item.note?.toLowerCase().includes(query);
 
-    return matchesType && matchesSearch;
+    return matchesWallet && matchesType && matchesSearch;
   });
 
   const isSearchingOrFiltering = searchQuery.trim().length > 0 || filterType !== 'all';
@@ -222,7 +248,11 @@ export default function DashboardScreen({ onOpenCalendar }) {
             </TouchableOpacity>
           </View>
         </View>
-        <Text style={[styles.sectionSubtitle, { color: theme.subText }]}>Tap any wallet card to manage, reorder or edit</Text>
+        <Text style={[styles.sectionSubtitle, { color: theme.subText }]}>
+          {selectedWalletObj
+            ? `Filtering by ${selectedWalletObj.name} · Tap again to reset`
+            : 'Tap a wallet to filter activity · Hold or tap ⋮ to manage'}
+        </Text>
 
         {/* Wallets Row */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.accountsRow} keyboardShouldPersistTaps="handled">
@@ -231,6 +261,8 @@ export default function DashboardScreen({ onOpenCalendar }) {
             const cardBgColor = account.color || theme.cardBg;
             const textColor = hasCustomColor ? '#FFFFFF' : theme.text;
             const subTextColor = hasCustomColor ? 'rgba(255, 255, 255, 0.8)' : theme.subText;
+            const isSelected = selectedWalletId === account.id;
+            const isDimmed = selectedWalletId !== null && !isSelected;
 
             return (
               <TouchableOpacity 
@@ -239,11 +271,13 @@ export default function DashboardScreen({ onOpenCalendar }) {
                   styles.accountCard, 
                   { 
                     backgroundColor: cardBgColor, 
-                    borderColor: hasCustomColor ? cardBgColor : theme.border 
+                    borderColor: isSelected ? theme.primary : (hasCustomColor ? cardBgColor : theme.border),
+                    borderWidth: isSelected ? 2 : 1,
+                    opacity: isDimmed ? 0.5 : 1,
                   }
                 ]}
-                onPress={() => handleAccountPress(account)}
-                onLongPress={() => handleAccountPress(account)}
+                onPress={() => handleSelectWalletFilter(account)}
+                onLongPress={() => handleOpenWalletMenu(account)}
                 activeOpacity={0.85}
               >
                 <View style={styles.cardTopRow}>
@@ -253,7 +287,12 @@ export default function DashboardScreen({ onOpenCalendar }) {
                       {account.name}
                     </Text>
                   </View>
-                  <Ionicons name="ellipsis-vertical" size={12} color={subTextColor} />
+                  <TouchableOpacity
+                    onPress={() => handleOpenWalletMenu(account)}
+                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                  >
+                    <Ionicons name="ellipsis-vertical" size={14} color={subTextColor} />
+                  </TouchableOpacity>
                 </View>
                 <Text style={[styles.accountBalance, { color: textColor }]}>
                   {hideBalances 
@@ -270,7 +309,11 @@ export default function DashboardScreen({ onOpenCalendar }) {
           <Ionicons name="search" size={18} color={theme.subText} style={styles.searchIcon} />
           <TextInput
             style={[styles.searchInput, { color: theme.text }]}
-            placeholder="Search category, note, wallet..."
+            placeholder={
+              selectedWalletObj
+                ? `Search in ${selectedWalletObj.name}...`
+                : 'Search category, note, wallet...'
+            }
             placeholderTextColor={theme.subText}
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -304,7 +347,22 @@ export default function DashboardScreen({ onOpenCalendar }) {
 
         {/* Recent Activity Header */}
         <View style={styles.rowBetween}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>Recent Activity</Text>
+          <View style={styles.activityTitleRow}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              {selectedWalletObj ? `${selectedWalletObj.name} Activity` : 'Recent Activity'}
+            </Text>
+            {selectedWalletObj && (
+              <TouchableOpacity
+                style={[styles.clearWalletPill, { backgroundColor: theme.cardBg, borderColor: theme.primary }]}
+                onPress={resetWalletFilter}
+                activeOpacity={0.8}
+              >
+                <Text style={[styles.clearWalletPillText, { color: theme.primary }]}>All Wallets</Text>
+                <Ionicons name="close" size={12} color={theme.primary} />
+              </TouchableOpacity>
+            )}
+          </View>
+
           {filteredTransactions.length > TRANSACTION_LIMIT && !isSearchingOrFiltering && (
             <TouchableOpacity onPress={() => setShowAllTransactions(!showAllTransactions)}>
               <Text style={[styles.seeAllText, { color: theme.primary }]}>
@@ -317,7 +375,19 @@ export default function DashboardScreen({ onOpenCalendar }) {
         
         {displayedTransactions.length === 0 ? (
           <View style={[styles.emptyCard, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
-            <Text style={[styles.emptyText, { color: theme.subText }]}>No matching transactions found.</Text>
+            <Text style={[styles.emptyText, { color: theme.subText }]}>
+              {selectedWalletObj
+                ? `No transactions found for ${selectedWalletObj.name}.`
+                : 'No matching transactions found.'}
+            </Text>
+            {selectedWalletObj && (
+              <TouchableOpacity
+                style={[styles.resetEmptyBtn, { borderColor: theme.primary }]}
+                onPress={resetWalletFilter}
+              >
+                <Text style={[styles.resetEmptyBtnText, { color: theme.primary }]}>Show All Wallets</Text>
+              </TouchableOpacity>
+            )}
           </View>
         ) : (
           displayedTransactions.map((item) => (
@@ -364,6 +434,20 @@ export default function DashboardScreen({ onOpenCalendar }) {
             <Text style={[styles.sheetSubtitle, { color: theme.subText }]}>Manage wallet options & position</Text>
 
             <View style={styles.sheetActionList}>
+              <TouchableOpacity
+                style={[styles.sheetActionItem, { backgroundColor: theme.inputBg, borderColor: theme.border }]}
+                onPress={() => {
+                  setWalletActionModalVisible(false);
+                  if (activeWallet) {
+                    setSelectedWalletId(activeWallet.id);
+                    setShowAllTransactions(false);
+                  }
+                }}
+              >
+                <Ionicons name="filter-outline" size={16} color={theme.primary} />
+                <Text style={[styles.sheetActionText, { color: theme.text }]}>Filter Activity by Wallet</Text>
+              </TouchableOpacity>
+
               {activeWalletIndex > 0 && (
                 <TouchableOpacity style={[styles.sheetActionItem, { backgroundColor: theme.inputBg, borderColor: theme.border }]} onPress={handleMoveLeft}>
                   <Ionicons name="arrow-back" size={16} color={theme.primary} />
@@ -534,6 +618,24 @@ const styles = StyleSheet.create({
   cardTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   accountName: { fontSize: 11, fontWeight: '600' },
   accountBalance: { fontSize: 14, fontWeight: '700' },
+  activityTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  clearWalletPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+    borderWidth: 1,
+    gap: 3,
+  },
+  clearWalletPillText: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
   searchContainer: { flexDirection: 'row', alignItems: 'center', borderRadius: 8, paddingHorizontal: 10, marginBottom: 10, borderWidth: 1, height: 40 },
   searchIcon: { marginRight: 6 },
   searchInput: { flex: 1, fontSize: 13 },
@@ -541,8 +643,18 @@ const styles = StyleSheet.create({
   filterChip: { paddingHorizontal: 12, paddingVertical: 6, borderRadius: 6, borderWidth: 1 },
   filterText: { fontSize: 11, fontWeight: '600' },
   activeFilterText: { color: '#FFFFFF', fontWeight: '700' },
-  emptyCard: { padding: 16, borderRadius: 10, alignItems: 'center', borderWidth: 1 },
+  emptyCard: { padding: 16, borderRadius: 10, alignItems: 'center', borderWidth: 1, gap: 10 },
   emptyText: { textAlign: 'center', fontSize: 12 },
+  resetEmptyBtn: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  resetEmptyBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
   fab: { position: 'absolute', bottom: 20, right: 20, width: 48, height: 48, borderRadius: 24, justifyContent: 'center', alignItems: 'center', elevation: 4, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.2, shadowRadius: 4 },
   sheetOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   sheetContent: { width: '100%', maxWidth: 320, borderRadius: 16, padding: 20, borderWidth: 1, elevation: 5 },

@@ -4,19 +4,124 @@ import { Ionicons } from '@expo/vector-icons';
 import { PieChart, BarChart } from 'react-native-gifted-charts';
 import { getCategorySpendingForMonth, getMonthlyTotals } from '../../../api/analyticsRepo';
 import { getAllCategories, updateCategoryBudget } from '../../../api/categoriesRepo';
+import { getAllTransactions } from '../../../api/transactionsRepo';
 import { ThemeContext } from '../../../context/ThemeContext';
 
 const DISTINCT_PALETTE = [
-  '#8B5CF6', '#3B82F6', '#10B981', '#F59E0B', 
-  '#EF4444', '#EC4899', '#06B6D4', '#84CC16', 
+  '#8B5CF6', '#3B82F6', '#10B981', '#F59E0B',
+  '#EF4444', '#EC4899', '#06B6D4', '#84CC16',
   '#F97316', '#6366F1'
 ];
+
+function getLocalTodayIso() {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getDaysInMonth(year, monthIndex) {
+  return new Date(year, monthIndex + 1, 0).getDate();
+}
+
+function formatIsoDate(year, monthIndex, day) {
+  const maxDay = getDaysInMonth(year, monthIndex);
+  const clampedDay = Math.max(1, Math.min(day, maxDay));
+  const mm = String(monthIndex + 1).padStart(2, '0');
+  const dd = String(clampedDay).padStart(2, '0');
+  return `${year}-${mm}-${dd}`;
+}
+
+function detectDepositWindows(allTransactions, todayIso) {
+  const incomeDates = Array.from(
+    new Set(
+      (allTransactions || [])
+        .filter((tx) => tx.type === 'income' && tx.date)
+        .map((tx) => String(tx.date).slice(0, 10))
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+    )
+  ).sort(); // ascending YYYY-MM-DD
+
+  if (incomeDates.length === 0) return [];
+
+  const windows = [];
+
+  for (let i = 0; i < incomeDates.length; i++) {
+    const startDate = incomeDates[i];
+    const nextDeposit = incomeDates[i + 1];
+
+    let endDate = todayIso;
+    if (nextDeposit) {
+      const [ny, nm, nd] = nextDeposit.split('-').map(Number);
+      const prevDayObj = new Date(ny, nm - 1, nd - 1);
+      const py = prevDayObj.getFullYear();
+      const pm = String(prevDayObj.getMonth() + 1).padStart(2, '0');
+      const pd = String(prevDayObj.getDate()).padStart(2, '0');
+      endDate = `${py}-${pm}-${pd}`;
+    }
+
+    if (startDate <= endDate) {
+      windows.push({
+        label: `${startDate} → ${endDate}`,
+        startDate,
+        endDate,
+      });
+    }
+  }
+
+  return windows.reverse().slice(0, 5);
+}
+
+function computeAggregateFromTransactions(allTransactions, allCategories, startDate, endDate) {
+  const categoryMeta = {};
+  (allCategories || []).forEach((cat) => {
+    categoryMeta[cat.id] = {
+      category_id: cat.id,
+      category_name: cat.name,
+      type: cat.type,
+      total: 0,
+      color: cat.color,
+      budget_limit: cat.budget_limit || 0,
+    };
+  });
+
+  let income = 0;
+  let expense = 0;
+
+  (allTransactions || []).forEach((tx) => {
+    const txDate = String(tx.date || '').slice(0, 10);
+    if (!txDate || txDate < startDate || txDate > endDate) return;
+
+    const amount = Number(tx.amount) || 0;
+    if (tx.type === 'income') {
+      income += amount;
+    } else if (tx.type === 'expense') {
+      expense += amount;
+      if (tx.category_id && categoryMeta[tx.category_id]) {
+        categoryMeta[tx.category_id].total += amount;
+      }
+    }
+  });
+
+  return {
+    totals: { income, expense },
+    breakdown: Object.values(categoryMeta),
+  };
+}
 
 export default function AnalyticsScreen({ navigation }) {
   const { theme } = useContext(ThemeContext);
 
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [cycleMode, setCycleMode] = useState('full'); // 'full' | 'first_half' (1-15) | 'second_half' (16-EOM)
+  const [cycleMode, setCycleMode] = useState('full'); // 'full' | 'window'
+  const [windowType, setWindowType] = useState('cutoff'); // 'cutoff' | 'custom'
+  const [cutoffDays, setCutoffDays] = useState({ start: 1, end: 15 });
+
+  const todayIso = getLocalTodayIso();
+  const [customRange, setCustomRange] = useState({ startDate: todayIso, endDate: todayIso });
+  const [detectedWindows, setDetectedWindows] = useState([]);
+
   const [breakdown, setBreakdown] = useState([]);
   const [totals, setTotals] = useState({ income: 0, expense: 0 });
   const [activeTab, setActiveTab] = useState('overview'); // 'overview' | 'budgets' | 'charts' | 'breakdown'
@@ -29,45 +134,99 @@ export default function AnalyticsScreen({ navigation }) {
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [budgetInput, setBudgetInput] = useState('');
 
+  // Date Window Modal State
+  const [cycleModalVisible, setCycleModalVisible] = useState(false);
+  const [draftWindowType, setDraftWindowType] = useState('cutoff');
+  const [draftCutoffStart, setDraftCutoffStart] = useState('1');
+  const [draftCutoffEnd, setDraftCutoffEnd] = useState('15');
+  const [draftStartDate, setDraftStartDate] = useState(todayIso);
+  const [draftEndDate, setDraftEndDate] = useState(todayIso);
+
   const year = currentDate.getFullYear();
-  const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-  const monthString = `${year}-${month}`; // 'YYYY-MM'
-  
+  const monthIndex = currentDate.getMonth();
+  const month = String(monthIndex + 1).padStart(2, '0');
+  const monthString = `${year}-${month}`;
   const monthLabel = currentDate.toLocaleString('default', { month: 'long', year: 'numeric' });
-  const cycleLabel = cycleMode === 'full' 
-    ? monthLabel 
-    : cycleMode === 'first_half' 
-      ? `1st Payday (1–15), ${monthLabel}` 
-      : `15th Payday (16–EOM), ${monthLabel}`;
+  const daysInSelectedMonth = getDaysInMonth(year, monthIndex);
+
+  const resolvedRange = (() => {
+    if (cycleMode === 'full') {
+      return {
+        startDate: formatIsoDate(year, monthIndex, 1),
+        endDate: formatIsoDate(year, monthIndex, daysInSelectedMonth),
+        startDay: 1,
+        endDay: daysInSelectedMonth,
+        isCustom: false,
+      };
+    }
+
+    if (windowType === 'custom') {
+      const start = customRange.startDate || todayIso;
+      const end = customRange.endDate || start;
+      return start <= end
+        ? { startDate: start, endDate: end, isCustom: true }
+        : { startDate: end, endDate: start, isCustom: true };
+    }
+
+    const s = Math.max(1, Math.min(cutoffDays.start, daysInSelectedMonth));
+    const e = Math.max(s, Math.min(cutoffDays.end, daysInSelectedMonth));
+    return {
+      startDate: formatIsoDate(year, monthIndex, s),
+      endDate: formatIsoDate(year, monthIndex, e),
+      startDay: s,
+      endDay: e,
+      isCustom: false,
+    };
+  })();
+
+  const windowBadgeLabel =
+    windowType === 'custom'
+      ? 'Pay Window (Custom)'
+      : `Pay Window (${cutoffDays.start}–${cutoffDays.end})`;
+
+  const cycleLabel =
+    cycleMode === 'full'
+      ? monthLabel
+      : windowType === 'custom'
+        ? 'Custom Pay Window'
+        : `Window (${resolvedRange.startDay}–${resolvedRange.endDay}), ${monthLabel}`;
 
   useEffect(() => {
     loadAnalytics();
-  }, [monthString, cycleMode]);
+  }, [monthString, cycleMode, windowType, cutoffDays, customRange]);
 
   const loadAnalytics = () => {
-    let startDay = 1;
-    let endDay = 31;
+    const allCategories = getAllCategories() || [];
+    const allTx = getAllTransactions() || [];
+    setDetectedWindows(detectDepositWindows(allTx, todayIso));
 
-    if (cycleMode === 'first_half') {
-      startDay = 1;
-      endDay = 15;
-    } else if (cycleMode === 'second_half') {
-      startDay = 16;
-      endDay = 31;
+    if (cycleMode === 'window' && windowType === 'custom') {
+      const computed = computeAggregateFromTransactions(
+        allTx,
+        allCategories,
+        resolvedRange.startDate,
+        resolvedRange.endDate
+      );
+      setBreakdown(computed.breakdown);
+      setTotals(computed.totals);
+      setFocusedSlice(null);
+      return;
     }
 
-    // 1. Fetch filtered spending breakdown and totals directly from DB
-    const fetchedBreakdown = getCategorySpendingForMonth(monthString, startDay, endDay) || [];
-    const fetchedTotals = getMonthlyTotals(monthString, startDay, endDay) || { income: 0, expense: 0 };
-    const allCategories = getAllCategories() || [];
+    const fetchedBreakdown =
+      getCategorySpendingForMonth(monthString, resolvedRange.startDay, resolvedRange.endDay) || [];
+    const fetchedTotals =
+      getMonthlyTotals(monthString, resolvedRange.startDay, resolvedRange.endDay) || {
+        income: 0,
+        expense: 0,
+      };
 
-    // 2. Merge with all categories so categories with 0 spending in this cycle still show up in budget lists
     const spendingMap = {};
-    fetchedBreakdown.forEach(item => {
+    fetchedBreakdown.forEach((item) => {
       spendingMap[item.category_id] = item;
     });
 
-    const mergedBreakdown = allCategories.map(cat => {
+    const mergedBreakdown = allCategories.map((cat) => {
       const existing = spendingMap[cat.id];
       return {
         category_id: cat.id,
@@ -75,7 +234,7 @@ export default function AnalyticsScreen({ navigation }) {
         type: cat.type,
         total: existing ? existing.total : 0,
         color: cat.color,
-        budget_limit: cat.budget_limit || 0
+        budget_limit: cat.budget_limit || 0,
       };
     });
 
@@ -88,6 +247,38 @@ export default function AnalyticsScreen({ navigation }) {
     const newDate = new Date(currentDate);
     newDate.setMonth(newDate.getMonth() + direction);
     setCurrentDate(newDate);
+  };
+
+  const openCycleModal = () => {
+    const allTx = getAllTransactions() || [];
+    setDetectedWindows(detectDepositWindows(allTx, todayIso));
+    setDraftWindowType(windowType);
+    setDraftCutoffStart(String(cutoffDays.start));
+    setDraftCutoffEnd(String(cutoffDays.end));
+    setDraftStartDate(resolvedRange.startDate);
+    setDraftEndDate(resolvedRange.endDate);
+    setCycleModalVisible(true);
+  };
+
+  const handleSaveCycleConfig = () => {
+    const cStart = Math.max(1, Math.min(31, parseInt(draftCutoffStart, 10) || 1));
+    const cEnd = Math.max(cStart, Math.min(31, parseInt(draftCutoffEnd, 10) || 15));
+
+    setCutoffDays({ start: cStart, end: cEnd });
+    setWindowType(draftWindowType);
+    setCycleMode('window');
+
+    if (draftWindowType === 'custom') {
+      const cleanStart = /^\d{4}-\d{2}-\d{2}$/.test(draftStartDate.trim())
+        ? draftStartDate.trim()
+        : resolvedRange.startDate;
+      const cleanEnd = /^\d{4}-\d{2}-\d{2}$/.test(draftEndDate.trim())
+        ? draftEndDate.trim()
+        : cleanStart;
+      setCustomRange({ startDate: cleanStart, endDate: cleanEnd });
+    }
+
+    setCycleModalVisible(false);
   };
 
   const handleOpenBudgetModal = (item) => {
@@ -117,19 +308,22 @@ export default function AnalyticsScreen({ navigation }) {
     .filter((item) => item.type === 'expense')
     .map((item, index) => ({
       ...item,
-      displayColor: item.color && item.color !== '#8B5CF6' ? item.color : DISTINCT_PALETTE[index % DISTINCT_PALETTE.length],
+      displayColor:
+        item.color && item.color !== '#8B5CF6'
+          ? item.color
+          : DISTINCT_PALETTE[index % DISTINCT_PALETTE.length],
     }));
 
-  const topCategory = expenseBreakdown.length > 0
-    ? [...expenseBreakdown].sort((a, b) => (b.total || 0) - (a.total || 0))[0]
-    : null;
+  const topCategory =
+    expenseBreakdown.length > 0
+      ? [...expenseBreakdown].sort((a, b) => (b.total || 0) - (a.total || 0))[0]
+      : null;
 
-  const topCategoryPercent = topCategory && totalExpense > 0
-    ? ((topCategory.total / totalExpense) * 100).toFixed(0)
-    : 0;
+  const topCategoryPercent =
+    topCategory && totalExpense > 0 ? ((topCategory.total / totalExpense) * 100).toFixed(0) : 0;
 
   const pieData = expenseBreakdown
-    .filter(item => item.total > 0)
+    .filter((item) => item.total > 0)
     .map((item) => ({
       value: item.total || 0,
       color: item.displayColor,
@@ -162,7 +356,17 @@ export default function AnalyticsScreen({ navigation }) {
 
   return (
     <View style={[styles.container, { backgroundColor: theme.bg }]}>
-      <Text style={[styles.title, { color: theme.text }]}>Financial Analytics</Text>
+      <View style={styles.topTitleRow}>
+        <Text style={[styles.title, { color: theme.text }]}>Financial Analytics</Text>
+        <TouchableOpacity
+          style={[styles.configBtn, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
+          onPress={openCycleModal}
+          activeOpacity={0.8}
+        >
+          <Ionicons name="options-outline" size={14} color={theme.primary} />
+          <Text style={[styles.configBtnText, { color: theme.text }]}>Dates</Text>
+        </TouchableOpacity>
+      </View>
 
       {/* Month Switcher Header */}
       <View style={[styles.monthPicker, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
@@ -175,7 +379,7 @@ export default function AnalyticsScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
-      {/* --- PAYDAY CYCLE TOGGLE PILL --- */}
+      {/* --- CLEAN 2-BUTTON TOGGLE ROW --- */}
       <View style={[styles.cycleToggleRow, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
         <TouchableOpacity
           style={[styles.cycleBtn, cycleMode === 'full' && { backgroundColor: theme.primary }]}
@@ -188,50 +392,50 @@ export default function AnalyticsScreen({ navigation }) {
         </TouchableOpacity>
 
         <TouchableOpacity
-          style={[styles.cycleBtn, cycleMode === 'first_half' && { backgroundColor: theme.primary }]}
-          onPress={() => setCycleMode('first_half')}
+          style={[styles.cycleBtn, cycleMode === 'window' && { backgroundColor: theme.primary }]}
+          onPress={() => setCycleMode('window')}
           activeOpacity={0.8}
         >
-          <Text style={[styles.cycleBtnText, { color: theme.subText }, cycleMode === 'first_half' && styles.activeCycleText]}>
-            1st Payday (1–15)
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[styles.cycleBtn, cycleMode === 'second_half' && { backgroundColor: theme.primary }]}
-          onPress={() => setCycleMode('second_half')}
-          activeOpacity={0.8}
-        >
-          <Text style={[styles.cycleBtnText, { color: theme.subText }, cycleMode === 'second_half' && styles.activeCycleText]}>
-            2nd Payday (16–EOM)
+          <Text style={[styles.cycleBtnText, { color: theme.subText }, cycleMode === 'window' && styles.activeCycleText]}>
+            {windowBadgeLabel}
           </Text>
         </TouchableOpacity>
       </View>
 
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
+      {/* Explicit Date Range Indicator */}
+      <TouchableOpacity style={styles.dateRangeBanner} onPress={openCycleModal} activeOpacity={0.75}>
+        <Ionicons name="calendar-outline" size={12} color={theme.subText} />
+        <Text style={[styles.dateRangeText, { color: theme.subText }]}>
+          {resolvedRange.startDate} to {resolvedRange.endDate} · Tap to edit window
+        </Text>
+      </TouchableOpacity>
 
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
         {/* --- VIEW 0: OVERVIEW & HEALTH SCORECARD --- */}
         {activeTab === 'overview' && (
           <>
             <View style={[styles.healthCard, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
               <View style={styles.healthHeaderRow}>
                 <View style={styles.healthBadgeContainer}>
-                  <Ionicons 
-                    name={netSavings >= 0 ? "shield-checkmark" : "warning-outline"} 
-                    size={20} 
-                    color={netSavings >= 0 ? "#10B981" : "#EF4444"} 
+                  <Ionicons
+                    name={netSavings >= 0 ? 'shield-checkmark' : 'warning-outline'}
+                    size={20}
+                    color={netSavings >= 0 ? '#10B981' : '#EF4444'}
                   />
-                  <Text style={[styles.healthBadgeText, { color: netSavings >= 0 ? "#10B981" : "#EF4444" }]}>
+                  <Text style={[styles.healthBadgeText, { color: netSavings >= 0 ? '#10B981' : '#EF4444' }]}>
                     {netSavings >= 0 ? 'Healthy Cash Flow' : 'Deficit Alert'}
                   </Text>
                 </View>
                 <Text style={[styles.savingsRateText, { color: theme.subText }]}>
-                  Savings Rate: <Text style={{ fontWeight: '700', color: netSavings >= 0 ? '#10B981' : '#EF4444' }}>{savingsRate}%</Text>
+                  Savings Rate:{' '}
+                  <Text style={{ fontWeight: '700', color: netSavings >= 0 ? '#10B981' : '#EF4444' }}>
+                    {savingsRate}%
+                  </Text>
                 </Text>
               </View>
 
               <Text style={[styles.healthDescription, { color: theme.subText }]}>
-                {netSavings >= 0 
+                {netSavings >= 0
                   ? `You are keeping ₱${netSavings.toLocaleString('en-US', { minimumFractionDigits: 2 })} during this cycle. Great discipline!`
                   : `You have spent ₱${Math.abs(netSavings).toLocaleString('en-US', { minimumFractionDigits: 2 })} more than your income in this cycle.`}
               </Text>
@@ -243,7 +447,9 @@ export default function AnalyticsScreen({ navigation }) {
                 <View style={{ flex: 1, marginLeft: 8 }}>
                   <Text style={[styles.insightTitle, { color: theme.text }]}>Spending Spotlight</Text>
                   <Text style={[styles.insightText, { color: theme.subText }]}>
-                    Your largest expense is <Text style={{ fontWeight: 'bold', color: theme.text }}>{topCategory.category_name}</Text>, taking up <Text style={{ fontWeight: 'bold', color: theme.primary }}>{topCategoryPercent}%</Text> of cycle spending.
+                    Your largest expense is{' '}
+                    <Text style={{ fontWeight: 'bold', color: theme.text }}>{topCategory.category_name}</Text>, taking up{' '}
+                    <Text style={{ fontWeight: 'bold', color: theme.primary }}>{topCategoryPercent}%</Text> of cycle spending.
                   </Text>
                 </View>
               </View>
@@ -280,7 +486,7 @@ export default function AnalyticsScreen({ navigation }) {
               </View>
             </View>
 
-            <TouchableOpacity 
+            <TouchableOpacity
               style={[styles.quickJumpBtn, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
               onPress={() => setActiveTab('budgets')}
               activeOpacity={0.8}
@@ -332,7 +538,7 @@ export default function AnalyticsScreen({ navigation }) {
                     alertText = `₱${(budgetLimit - spent).toLocaleString()} remaining`;
                   }
                 } else {
-                  alertText = 'No monthly budget set';
+                  alertText = 'No budget set';
                 }
 
                 return (
@@ -363,7 +569,7 @@ export default function AnalyticsScreen({ navigation }) {
                         style={[
                           styles.progressFill,
                           {
-                            width: `${Math.min(budgetLimit > 0 ? budgetRatio : (totalExpense > 0 ? (spent / totalExpense) * 100 : 0), 100)}%`,
+                            width: `${Math.min(budgetLimit > 0 ? budgetRatio : totalExpense > 0 ? (spent / totalExpense) * 100 : 0, 100)}%`,
                             backgroundColor: barColor,
                           },
                         ]}
@@ -381,7 +587,7 @@ export default function AnalyticsScreen({ navigation }) {
           <View style={styles.viewSection}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Visual Expense Distribution</Text>
 
-            {expenseBreakdown.filter(i => i.total > 0).length === 0 ? (
+            {expenseBreakdown.filter((i) => i.total > 0).length === 0 ? (
               <View style={[styles.emptyCard, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
                 <Ionicons name="pie-chart-outline" size={36} color={theme.subText} style={{ marginBottom: 8 }} />
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>No Chart Data Available</Text>
@@ -422,7 +628,7 @@ export default function AnalyticsScreen({ navigation }) {
                             {focusedSlice ? focusedSlice.category_name : 'Total Spent'}
                           </Text>
                           <Text style={{ fontSize: 12, color: theme.text, fontWeight: 'bold' }} numberOfLines={1}>
-                            ₱{focusedSlice ? focusedSlice.total.toLocaleString() : (totalExpense >= 1000 ? `${(totalExpense / 1000).toFixed(1)}k` : totalExpense)}
+                            ₱{focusedSlice ? focusedSlice.total.toLocaleString() : totalExpense >= 1000 ? `${(totalExpense / 1000).toFixed(1)}k` : totalExpense}
                           </Text>
                           {focusedSlice && (
                             <Text style={{ fontSize: 8, color: theme.primary, marginTop: 2 }}>Tap to Reset</Text>
@@ -433,7 +639,7 @@ export default function AnalyticsScreen({ navigation }) {
                   </View>
 
                   <View style={styles.legendContainer}>
-                    {expenseBreakdown.filter(i => i.total > 0).map((item, idx) => {
+                    {expenseBreakdown.filter((i) => i.total > 0).map((item, idx) => {
                       const percent = totalExpense > 0 ? (item.total / totalExpense) * 100 : 0;
                       return (
                         <TouchableOpacity
@@ -486,7 +692,7 @@ export default function AnalyticsScreen({ navigation }) {
           <View style={styles.viewSection}>
             <Text style={[styles.sectionTitle, { color: theme.text }]}>Category Breakdown & Share</Text>
 
-            {expenseBreakdown.filter(i => i.total > 0).length === 0 ? (
+            {expenseBreakdown.filter((i) => i.total > 0).length === 0 ? (
               <View style={[styles.emptyCard, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
                 <Ionicons name="list-outline" size={36} color={theme.subText} style={{ marginBottom: 8 }} />
                 <Text style={[styles.emptyTitle, { color: theme.text }]}>No Breakdown Records</Text>
@@ -504,7 +710,7 @@ export default function AnalyticsScreen({ navigation }) {
               </View>
             ) : (
               expenseBreakdown
-                .filter(i => i.total > 0)
+                .filter((i) => i.total > 0)
                 .sort((a, b) => (b.total || 0) - (a.total || 0))
                 .map((item, index) => {
                   const spent = item.total || 0;
@@ -577,6 +783,130 @@ export default function AnalyticsScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
+      {/* Date Window Settings Modal */}
+      <Modal visible={cycleModalVisible} animationType="fade" transparent={true} onRequestClose={() => setCycleModalVisible(false)}>
+        <View style={styles.modalOverlay}>
+          <View style={[styles.modalContainer, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>Pay Window Settings</Text>
+            <Text style={[styles.modalHint, { color: theme.subText }]}>
+              Use day cutoffs or pick exact start and end dates when payroll shifts.
+            </Text>
+
+            <View style={styles.modeSwitchRow}>
+              <TouchableOpacity
+                style={[
+                  styles.modeChip,
+                  { backgroundColor: theme.inputBg, borderColor: theme.border },
+                  draftWindowType === 'cutoff' && { backgroundColor: theme.primary, borderColor: theme.primary },
+                ]}
+                onPress={() => setDraftWindowType('cutoff')}
+              >
+                <Text style={[styles.modeChipText, { color: theme.text }, draftWindowType === 'cutoff' && { color: '#FFFFFF' }]}>
+                  Day Cutoff
+                </Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[
+                  styles.modeChip,
+                  { backgroundColor: theme.inputBg, borderColor: theme.border },
+                  draftWindowType === 'custom' && { backgroundColor: theme.primary, borderColor: theme.primary },
+                ]}
+                onPress={() => setDraftWindowType('custom')}
+              >
+                <Text style={[styles.modeChipText, { color: theme.text }, draftWindowType === 'custom' && { color: '#FFFFFF' }]}>
+                  Custom Dates
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {draftWindowType === 'cutoff' ? (
+              <>
+                <Text style={[styles.label, { color: theme.subText }]}>Start Day – End Day (1–31)</Text>
+                <View style={styles.inlineInputsRow}>
+                  <TextInput
+                    style={[styles.input, styles.halfInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
+                    placeholder="Start"
+                    placeholderTextColor={theme.subText}
+                    keyboardType="numeric"
+                    value={draftCutoffStart}
+                    onChangeText={setDraftCutoffStart}
+                  />
+                  <TextInput
+                    style={[styles.input, styles.halfInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
+                    placeholder="End"
+                    placeholderTextColor={theme.subText}
+                    keyboardType="numeric"
+                    value={draftCutoffEnd}
+                    onChangeText={setDraftCutoffEnd}
+                  />
+                </View>
+              </>
+            ) : (
+              <>
+                <Text style={[styles.label, { color: theme.subText }]}>Detected Deposit Windows</Text>
+                {detectedWindows.length > 0 ? (
+                  <View style={styles.detectedList}>
+                    {detectedWindows.map((win) => {
+                      const isPicked = draftStartDate === win.startDate && draftEndDate === win.endDate;
+                      return (
+                        <TouchableOpacity
+                          key={win.label}
+                          style={[
+                            styles.detectedChip,
+                            { backgroundColor: theme.inputBg, borderColor: theme.border },
+                            isPicked && { backgroundColor: theme.primary, borderColor: theme.primary },
+                          ]}
+                          onPress={() => {
+                            setDraftStartDate(win.startDate);
+                            setDraftEndDate(win.endDate);
+                          }}
+                          activeOpacity={0.8}
+                        >
+                          <Text style={[styles.detectedChipText, { color: theme.text }, isPicked && { color: '#FFFFFF' }]}>
+                            {win.label}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                ) : (
+                  <Text style={[styles.noDetectedText, { color: theme.subText }]}>
+                    No income deposits found yet—enter dates manually below.
+                  </Text>
+                )}
+
+                <Text style={[styles.label, { color: theme.subText }]}>Start Date – End Date (YYYY-MM-DD)</Text>
+                <View style={styles.inlineInputsRow}>
+                  <TextInput
+                    style={[styles.input, styles.halfInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
+                    placeholder="2026-10-30"
+                    placeholderTextColor={theme.subText}
+                    value={draftStartDate}
+                    onChangeText={setDraftStartDate}
+                  />
+                  <TextInput
+                    style={[styles.input, styles.halfInput, { backgroundColor: theme.inputBg, color: theme.text, borderColor: theme.border }]}
+                    placeholder="2026-11-14"
+                    placeholderTextColor={theme.subText}
+                    value={draftEndDate}
+                    onChangeText={setDraftEndDate}
+                  />
+                </View>
+              </>
+            )}
+
+            <View style={styles.modalActionRow}>
+              <TouchableOpacity style={[styles.cancelBtn, { borderColor: theme.border, backgroundColor: theme.inputBg }]} onPress={() => setCycleModalVisible(false)} activeOpacity={0.8}>
+                <Text style={[styles.cancelBtnText, { color: theme.text }]}>Cancel</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.saveBtn, { backgroundColor: theme.primary }]} onPress={handleSaveCycleConfig} activeOpacity={0.85}>
+                <Text style={styles.saveBtnText}>Apply</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Set Budget Modal */}
       <Modal visible={budgetModalVisible} animationType="fade" transparent={true} onRequestClose={() => setBudgetModalVisible(false)}>
         <View style={styles.modalOverlay}>
@@ -611,7 +941,18 @@ export default function AnalyticsScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 14, paddingTop: 45 },
+  topTitleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   title: { fontSize: 20, fontWeight: '700' },
+  configBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: 8,
+    borderWidth: 1,
+  },
+  configBtnText: { fontSize: 12, fontWeight: '600' },
   monthPicker: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -631,7 +972,7 @@ const styles = StyleSheet.create({
     borderRadius: 10,
     borderWidth: 1,
     padding: 3,
-    marginBottom: 12,
+    marginBottom: 6,
     gap: 4,
   },
   cycleBtn: {
@@ -642,6 +983,15 @@ const styles = StyleSheet.create({
   },
   cycleBtnText: { fontSize: 11, fontWeight: '600' },
   activeCycleText: { color: '#FFFFFF', fontWeight: '700' },
+
+  dateRangeBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    marginBottom: 10,
+    paddingHorizontal: 2,
+  },
+  dateRangeText: { fontSize: 11 },
 
   scrollContent: { paddingBottom: 95 },
   
@@ -754,7 +1104,17 @@ const styles = StyleSheet.create({
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', justifyContent: 'center', alignItems: 'center', padding: 20 },
   modalContainer: { width: '100%', maxWidth: 320, borderRadius: 16, padding: 18, borderWidth: 1 },
   modalTitle: { fontSize: 16, fontWeight: '700', marginBottom: 12 },
+  modalHint: { fontSize: 11, marginBottom: 10, lineHeight: 15 },
+  modeSwitchRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
+  modeChip: { flex: 1, paddingVertical: 8, borderRadius: 8, borderWidth: 1, alignItems: 'center' },
+  modeChipText: { fontSize: 11.5, fontWeight: '700' },
+  detectedList: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 10 },
+  detectedChip: { paddingHorizontal: 8, paddingVertical: 5, borderRadius: 8, borderWidth: 1 },
+  detectedChipText: { fontSize: 10.5, fontWeight: '600' },
+  noDetectedText: { fontSize: 11, marginBottom: 10, fontStyle: 'italic' },
   label: { fontSize: 10, fontWeight: '700', textTransform: 'uppercase', marginBottom: 6, letterSpacing: 0.8 },
+  inlineInputsRow: { flexDirection: 'row', gap: 8, marginBottom: 8 },
+  halfInput: { flex: 1, marginBottom: 0 },
   input: { padding: 12, borderRadius: 10, fontSize: 13, borderWidth: 1, marginBottom: 16 },
   modalActionRow: { flexDirection: 'row', gap: 8 },
   cancelBtn: { flex: 1, padding: 12, borderRadius: 10, borderWidth: 1, alignItems: 'center' },
