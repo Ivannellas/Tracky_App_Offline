@@ -15,6 +15,8 @@ import { getAllAccounts } from '../../../api/accountsRepo';
 import { getCategoriesByType } from '../../../api/categoriesRepo';
 import { insertTransaction } from '../../../api/transactionsRepo';
 import { ThemeContext } from '../../../context/ThemeContext';
+import { isBrandIcon } from '../../../utils/walletBrands';
+import WalletCardLogo from "../../../components/WalletCardLogo";
 
 // Helper to get YYYY-MM-DD in Philippine Time (UTC+8)
 const getPhilippineDateString = (offsetDays = 0) => {
@@ -237,12 +239,22 @@ export default function AddTransactionModal({ visible, initialData, onClose, onS
                     onPress={() => setSelectedAccount(acc.id)}
                     activeOpacity={0.8}
                   >
-                    <Ionicons 
-                      name={acc.icon || 'wallet-outline'} 
-                      size={13} 
-                      color={isSelected ? '#FFFFFF' : theme.subText} 
-                      style={{ marginRight: 4 }} 
-                    />
+                    {isBrandIcon(acc.icon) ? (
+                      <View style={{ marginRight: 5 }}>
+                        <WalletCardLogo
+                          icon={acc.icon}
+                          size={16}
+                          accentColor={isSelected ? '#FFFFFF' : theme.primary}
+                        />
+                      </View>
+                    ) : (
+                      <Ionicons 
+                        name={acc.icon || 'wallet-outline'} 
+                        size={13} 
+                        color={isSelected ? '#FFFFFF' : theme.subText} 
+                        style={{ marginRight: 4 }} 
+                      />
+                    )}
                     <Text style={[styles.chipText, { color: theme.subText }, isSelected && styles.selectedChipText]} numberOfLines={1}>
                       {acc.name}
                     </Text>
