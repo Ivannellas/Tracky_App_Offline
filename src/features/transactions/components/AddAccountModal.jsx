@@ -15,10 +15,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { insertAccount } from "../../../api/accountsRepo";
 import { ThemeContext } from "../../../context/ThemeContext";
 import WalletCardLogo from "../../../components/WalletCardLogo";
+import CashWalletArtwork from "../../../components/CashWalletArtwork";
 import { BRAND_LOGO_OPTIONS } from "../../../utils/walletBrands";
 
 const PALETTE_COLORS = [
   null,
+  "#141518", // Obsidian Leather Black (Cash)
   "#007DFE", // GCash Blue
   "#580B10", // BPI Crimson
   "#F97316", // MariBank Coral
@@ -29,11 +31,19 @@ const PALETTE_COLORS = [
   "#2563EB", // Royal Blue
   "#059669", // Emerald Green
   "#7C3AED", // Violet Purple
-  "#064E3B", // Cash Emerald
   "#0F294A", // Savings Vault Navy
 ];
 
 const BRAND_CARDS = [
+  {
+    id: "brand:cash",
+    label: "Cash",
+    badge: "₱",
+    defaultName: "Cash",
+    defaultColor: "#141518",
+    chipType: "silver",
+    accent: "#E2E8F0",
+  },
   {
     id: "brand:gcash",
     label: "GCash",
@@ -153,16 +163,31 @@ export default function AddAccountModal({ visible, onClose, onSuccess }) {
 
   const handleSelectLogoOrIcon = (iconValue) => {
     setIcon(iconValue);
+    if (iconValue === "cash-outline" || iconValue === "brand:cash") {
+      setCardStyle("brand:cash");
+      setColor("#141518");
+    }
   };
 
   const activeStyle = BRAND_CARDS.find((b) => b.id === cardStyle) || null;
+  const isCash =
+    activeStyle?.id === "brand:cash" ||
+    icon === "brand:cash" ||
+    icon === "cash-outline" ||
+    (!activeStyle && name.trim().toLowerCase() === "cash");
   const isSavings =
-    activeStyle?.id === "brand:savings" ||
-    (!activeStyle &&
-      (icon === "brand:savings" || name.trim().toLowerCase() === "savings"));
-  const previewBg = color || activeStyle?.defaultColor || "#1E293B";
+    !isCash &&
+    (activeStyle?.id === "brand:savings" ||
+      (!activeStyle &&
+        (icon === "brand:savings" || name.trim().toLowerCase() === "savings")));
+
+  const previewBg = isCash
+    ? "#141518"
+    : color || activeStyle?.defaultColor || "#1E293B";
   const chipType = activeStyle?.chipType || (color ? "gold" : "silver");
-  const accentColor = activeStyle?.accent || "rgba(255, 255, 255, 0.25)";
+  const accentColor = isCash
+    ? "#E2E8F0"
+    : activeStyle?.accent || "rgba(255, 255, 255, 0.25)";
 
   const brandTitleColor =
     activeStyle?.id === "brand:maya"
@@ -236,44 +261,48 @@ export default function AddAccountModal({ visible, onClose, onSuccess }) {
                             ? "#06E5D6"
                             : isSavings
                               ? "#38BDF8"
-                              : "rgba(255, 255, 255, 0.22)",
+                              : isCash
+                                ? "rgba(148, 163, 184, 0.32)"
+                                : "rgba(255, 255, 255, 0.22)",
                     },
                   ]}
                 >
-                  {activeStyle?.id === "brand:gcash" && (
+                  {isCash && <CashWalletArtwork />}
+
+                  {!isCash && activeStyle?.id === "brand:gcash" && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View style={styles.gcashTriangle} />
                       <View style={styles.gcashRing} />
                       <View style={styles.cardDiagonalSheen} />
                     </View>
                   )}
-                  {activeStyle?.id === "brand:bpi" && (
+                  {!isCash && activeStyle?.id === "brand:bpi" && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View style={styles.bpiRayOne} />
                       <View style={styles.bpiRayTwo} />
                       <View style={styles.cardGlowBottomLeft} />
                     </View>
                   )}
-                  {activeStyle?.id === "brand:maribank" && (
+                  {!isCash && activeStyle?.id === "brand:maribank" && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View style={styles.mariTopArc} />
                       <Text style={styles.mariWatermark}>MariBank</Text>
                     </View>
                   )}
-                  {activeStyle?.id === "brand:maya" && (
+                  {!isCash && activeStyle?.id === "brand:maya" && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View style={styles.mayaGlow} />
                       <Text style={styles.mayaWatermark}>m</Text>
                     </View>
                   )}
-                  {activeStyle?.id === "brand:bdo" && (
+                  {!isCash && activeStyle?.id === "brand:bdo" && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View style={styles.bdoBlockLeft} />
                       <View style={styles.bdoBlockRight} />
                       <View style={styles.cardDiagonalSheen} />
                     </View>
                   )}
-                  {activeStyle?.id === "brand:gotyme" && (
+                  {!isCash && activeStyle?.id === "brand:gotyme" && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View style={styles.gotymeTealZone} />
                       <View
@@ -302,7 +331,7 @@ export default function AddAccountModal({ visible, onClose, onSuccess }) {
                       />
                     </View>
                   )}
-                  {activeStyle?.id === "brand:cimb" && (
+                  {!isCash && activeStyle?.id === "brand:cimb" && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View style={styles.cimbLeftCrimsonEdge} />
                       <View style={styles.cimbChevronDark} />
@@ -317,7 +346,7 @@ export default function AddAccountModal({ visible, onClose, onSuccess }) {
                       <View style={styles.cardDiagonalSheen} />
                     </View>
                   )}
-                  {!activeStyle && !isSavings && (
+                  {!isCash && !activeStyle && !isSavings && (
                     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
                       <View
                         style={[
@@ -351,20 +380,24 @@ export default function AddAccountModal({ visible, onClose, onSuccess }) {
 
                     <View style={styles.previewBadge}>
                       <Text style={styles.previewBadgeText}>
-                        {isSavings
-                          ? "VAULT · PREVIEW"
-                          : activeStyle?.id === "brand:bpi" ||
-                              activeStyle?.id === "brand:bdo" ||
-                              activeStyle?.id === "brand:gotyme" ||
-                              activeStyle?.id === "brand:cimb"
-                            ? "DEBIT · PREVIEW"
-                            : "LIVE PREVIEW"}
+                        {isCash
+                          ? "CASH · PREVIEW"
+                          : isSavings
+                            ? "VAULT · PREVIEW"
+                            : activeStyle?.id === "brand:bpi" ||
+                                activeStyle?.id === "brand:bdo" ||
+                                activeStyle?.id === "brand:gotyme" ||
+                                activeStyle?.id === "brand:cimb"
+                              ? "DEBIT · PREVIEW"
+                              : "LIVE PREVIEW"}
                       </Text>
                     </View>
                   </View>
 
-                  {/* Middle Row: Vault Pill or Chip + Contactless */}
-                  {isSavings ? (
+                  {/* Middle Row */}
+                  {isCash ? (
+                    <View style={styles.cashCleanMiddleRow} />
+                  ) : isSavings ? (
                     <View style={styles.savingsMiddleRow}>
                       <View style={styles.savingsPill}>
                         <Ionicons
@@ -404,14 +437,32 @@ export default function AddAccountModal({ visible, onClose, onSuccess }) {
                   <View style={styles.cardBottomRow}>
                     <View style={{ flex: 1, marginRight: 8 }}>
                       <Text style={styles.cardBalanceCaption}>
-                        {isSavings ? "VAULT BALANCE" : "AVAILABLE BALANCE"}
+                        {isCash
+                          ? "CASH ON HAND"
+                          : isSavings
+                            ? "VAULT BALANCE"
+                            : "AVAILABLE BALANCE"}
                       </Text>
                       <Text style={styles.mockCardBalance} numberOfLines={1}>
                         ₱{formattedBalance}
                       </Text>
                     </View>
 
-                    {isSavings ? (
+                    {isCash ? (
+                      <View style={styles.cashMinimalRight}>
+                        <View style={styles.cashBillCoinRow}>
+                          <View style={styles.cashMiniBill}>
+                            <Text style={styles.cashMiniBillSymbol}>₱</Text>
+                          </View>
+                          <View style={styles.cashMiniCoin}>
+                            <Text style={styles.cashMiniCoinSymbol}>₱</Text>
+                          </View>
+                        </View>
+                        <Text style={styles.cashMinimalLabel} numberOfLines={1}>
+                          BILLS & COINS
+                        </Text>
+                      </View>
+                    ) : isSavings ? (
                       <View style={styles.savingsBottomRight}>
                         <View style={styles.savingsVaultMark}>
                           <View style={styles.savingsVaultDot} />
@@ -577,7 +628,7 @@ export default function AddAccountModal({ visible, onClose, onSuccess }) {
                     borderColor: theme.border,
                   },
                 ]}
-                placeholder="e.g. GCash, Maya, MariBank, BPI, BDO, GoTyme, CIMB..."
+                placeholder="Enter wallet name..."
                 placeholderTextColor={theme.subText}
                 value={name}
                 onChangeText={setName}
@@ -813,6 +864,57 @@ const styles = StyleSheet.create({
     height: 210,
     backgroundColor: "rgba(255, 255, 255, 0.08)",
     transform: [{ rotate: "24deg" }],
+  },
+  cashCleanMiddleRow: {
+    minHeight: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+  cashMinimalRight: {
+    alignItems: "flex-end",
+  },
+  cashBillCoinRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 3,
+  },
+  cashMiniBill: {
+    width: 24,
+    height: 14,
+    borderRadius: 3,
+    backgroundColor: "rgba(255, 255, 255, 0.16)",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.35)",
+    justifyContent: "center",
+    alignItems: "center",
+    marginRight: 5,
+  },
+  cashMiniBillSymbol: {
+    color: "#FFFFFF",
+    fontSize: 8.5,
+    fontWeight: "800",
+  },
+  cashMiniCoin: {
+    width: 15,
+    height: 15,
+    borderRadius: 7.5,
+    backgroundColor: "#FBBF24",
+    borderWidth: 1,
+    borderColor: "rgba(255, 255, 255, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  cashMiniCoinSymbol: {
+    color: "#1E293B",
+    fontSize: 8.5,
+    fontWeight: "900",
+  },
+  cashMinimalLabel: {
+    color: "rgba(255, 255, 255, 0.78)",
+    fontSize: 8,
+    fontWeight: "700",
+    letterSpacing: 0.6,
   },
   gcashTriangle: {
     position: "absolute",

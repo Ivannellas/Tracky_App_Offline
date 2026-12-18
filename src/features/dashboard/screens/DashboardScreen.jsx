@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useContext } from "react";
+import React, { useState, useEffect, useRef, useContext } from "react";
 import {
   StyleSheet,
   Text,
@@ -7,6 +7,9 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
+  Animated,
+  Easing,
+  AppState,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import {
@@ -32,6 +35,15 @@ import { ThemeContext } from "../../../context/ThemeContext";
 import { formatTransactionDate } from "../../../utils/dateFormatter";
 
 const BRAND_STYLES = {
+  "brand:cash": {
+    id: "brand:cash",
+    label: "Cash",
+    badge: "₱",
+    defaultBg: "#141518",
+    chipType: "silver",
+    accent: "#E2E8F0",
+    borderActive: "#FBBF24",
+  },
   "brand:gcash": {
     id: "brand:gcash",
     label: "GCash",
@@ -106,9 +118,24 @@ const BRAND_STYLES = {
   },
 };
 
+function formatCardCurrency(amount) {
+  const num = Number(amount) || 0;
+  const formatted = Math.abs(num).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  return num < 0 ? `-₱${formatted}` : `₱${formatted}`;
+}
+
 function resolveBrandStyle(account) {
   if (account?.icon && BRAND_STYLES[account.icon]) {
     return BRAND_STYLES[account.icon];
+  }
+  if (
+    typeof account?.name === "string" &&
+    account.name.trim().toLowerCase() === "cash"
+  ) {
+    return BRAND_STYLES["brand:cash"];
   }
   if (account?.color) {
     const colorMatch = Object.values(BRAND_STYLES).find(
@@ -142,7 +169,346 @@ function getCardVisualMeta(account, index) {
   };
 }
 
-function CardArtwork({ brand, accentColor }) {
+const AnimatedTouchableOpacity =
+  Animated.createAnimatedComponent(TouchableOpacity);
+
+function ShimmeringAccountCard({
+  children,
+  style,
+  cardWidth = 214,
+  delay = 0,
+  tint = "rgba(255, 255, 255, 0.16)",
+  isSelected = false,
+  isDimmed = false,
+  isCash = false,
+  brand,
+  accentColor,
+  onPress,
+  onLongPress,
+  activeOpacity = 0.88,
+}) {
+  const animValue = useRef(new Animated.Value(0)).current;
+  const pressScale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    let loop;
+    let startTimer;
+
+    const startAnimation = () => {
+      startTimer = setTimeout(() => {
+        loop = Animated.loop(
+          Animated.sequence([
+            Animated.timing(animValue, {
+              toValue: 0,
+              duration: 0,
+              useNativeDriver: true,
+            }),
+            Animated.timing(animValue, {
+              toValue: 1,
+              duration: isCash ? 1600 : 1400,
+              easing: Easing.inOut(Easing.ease),
+              useNativeDriver: true,
+            }),
+            Animated.delay(isCash ? 2600 : 2400),
+          ]),
+        );
+        loop.start();
+      }, delay);
+    };
+
+    const stopAnimation = () => {
+      clearTimeout(startTimer);
+      if (loop) loop.stop();
+    };
+
+    startAnimation();
+
+    const sub = AppState.addEventListener("change", (nextState) => {
+      if (nextState === "active") {
+        stopAnimation();
+        startAnimation();
+      } else {
+        stopAnimation();
+      }
+    });
+
+    return () => {
+      stopAnimation();
+      sub.remove();
+    };
+  }, [animValue, delay, isCash]);
+
+  const handlePressIn = () => {
+    Animated.spring(pressScale, {
+      toValue: 0.965,
+      useNativeDriver: true,
+      speed: 45,
+      bounciness: 4,
+    }).start();
+  };
+
+  const handlePressOut = () => {
+    Animated.spring(pressScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 32,
+      bounciness: 6,
+    }).start();
+  };
+
+  // Bill peek progress (0 -> 1 -> 0 smooth bell curve)
+  const peekAnim = animValue.interpolate({
+    inputRange: [0, 0.45, 0.65, 1],
+    outputRange: [0, 1, 1, 0],
+  });
+
+  // 3D transform: Leather pocket lift for Cash vs. 3D slant for plastic cards
+  const cardTransform = isCash
+    ? [
+        { perspective: 900 },
+        {
+          translateY: animValue.interpolate({
+            inputRange: [0, 0.45, 0.65, 1],
+            outputRange: [0, -2.5, -2.5, 0],
+          }),
+        },
+        {
+          rotateX: animValue.interpolate({
+            inputRange: [0, 0.45, 0.65, 1],
+            outputRange: ["0deg", "4deg", "4deg", "0deg"],
+          }),
+        },
+        { scale: isSelected ? 1.02 : 1 },
+        { scale: pressScale },
+      ]
+    : [
+        { perspective: 850 },
+        {
+          rotateY: animValue.interpolate({
+            inputRange: [0, 0.25, 0.5, 0.75, 1],
+            outputRange: ["0deg", "-4.5deg", "0deg", "4.5deg", "0deg"],
+          }),
+        },
+        {
+          scale: animValue.interpolate({
+            inputRange: [0, 0.5, 1],
+            outputRange: [
+              isSelected ? 1.02 : 1,
+              isSelected ? 1.035 : 1.012,
+              isSelected ? 1.02 : 1,
+            ],
+          }),
+        },
+        { scale: pressScale },
+      ];
+
+  const shimmerTranslateX = animValue.interpolate({
+    inputRange: [0, 1],
+    outputRange: [-cardWidth * 1.1, cardWidth * 1.45],
+  });
+
+  return (
+    <AnimatedTouchableOpacity
+      onPress={onPress}
+      onLongPress={onLongPress}
+      onPressIn={handlePressIn}
+      onPressOut={handlePressOut}
+      activeOpacity={activeOpacity}
+      style={[
+        style,
+        {
+          opacity: isDimmed ? 0.52 : 1,
+          transform: cardTransform,
+        },
+      ]}
+    >
+      <CardArtwork
+        brand={brand}
+        accentColor={accentColor}
+        peekAnim={isCash ? peekAnim : null}
+      />
+
+      {children}
+
+      {/* Light Shimmer Beam */}
+      <Animated.View
+        pointerEvents="none"
+        style={{
+          position: "absolute",
+          top: -35,
+          bottom: -35,
+          width: 54,
+          backgroundColor: tint,
+          transform: [{ translateX: shimmerTranslateX }, { rotate: "22deg" }],
+        }}
+      />
+    </AnimatedTouchableOpacity>
+  );
+}
+
+const shimmerStyles = StyleSheet.create({
+  beam: {
+    position: "absolute",
+    top: -30,
+    left: 0,
+    width: 44,
+    height: 200,
+  },
+});
+
+function CardArtwork({ brand, accentColor, peekAnim }) {
+  if (brand?.id === "brand:cash") {
+    const progress = peekAnim || new Animated.Value(0);
+
+    const bill1000TranslateY = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, -6],
+    });
+    const bill1000Rotate = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["-8deg", "-12deg"],
+    });
+
+    const bill500TranslateY = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, -8],
+    });
+    const bill500Rotate = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["1deg", "2deg"],
+    });
+
+    const bill100TranslateY = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, -5],
+    });
+    const bill100Rotate = progress.interpolate({
+      inputRange: [0, 1],
+      outputRange: ["10deg", "14deg"],
+    });
+
+    return (
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        {/* Outer Leather Back-Shell Stitching */}
+        <View style={styles.walletBackStitch} />
+
+        {/* Back Bill: ₱100 NGC Violet Note */}
+        <Animated.View
+          style={[
+            styles.pesoBill100,
+            {
+              transform: [
+                { translateY: bill100TranslateY },
+                { rotate: bill100Rotate },
+              ],
+            },
+          ]}
+        >
+          {/* Two-Tone Banknote Paper Layer */}
+          <View style={styles.pesoBodyLight100} />
+          <View style={styles.pesoGuillocheWave100} />
+          <View style={styles.pesoInnerFrame} />
+
+          {/* Segmented Windowed Security Thread */}
+          <View style={styles.pesoSecurityStrip}>
+            <View style={styles.pesoThreadDash} />
+            <View style={styles.pesoThreadDash} />
+            <View style={styles.pesoThreadDash} />
+          </View>
+
+          <Text style={styles.pesoCornerDenom100}>100</Text>
+        </Animated.View>
+
+        {/* Middle Bill: ₱500 NGC Ochre-Gold Note */}
+        <Animated.View
+          style={[
+            styles.pesoBill500,
+            {
+              transform: [
+                { translateY: bill500TranslateY },
+                { rotate: bill500Rotate },
+              ],
+            },
+          ]}
+        >
+          {/* Two-Tone Banknote Paper Layer */}
+          <View style={styles.pesoBodyLight500} />
+          <View style={styles.pesoGuillocheWave500} />
+          <View style={styles.pesoInnerFrame} />
+
+          {/* Segmented Windowed Security Thread */}
+          <View style={styles.pesoSecurityStrip}>
+            <View style={styles.pesoThreadDash} />
+            <View style={styles.pesoThreadDash} />
+            <View style={styles.pesoThreadDash} />
+          </View>
+
+          <Text style={styles.pesoCornerDenom500}>500</Text>
+        </Animated.View>
+
+        {/* Front Bill: ₱1000 Polymer Sky-Blue Note */}
+        <Animated.View
+          style={[
+            styles.pesoBill1000,
+            {
+              transform: [
+                { translateY: bill1000TranslateY },
+                { rotate: bill1000Rotate },
+              ],
+            },
+          ]}
+        >
+          {/* Two-Tone Polymer Banknote Field */}
+          <View style={styles.pesoBodyLight1000} />
+          <View style={styles.pesoGuillocheWave1000} />
+
+          {/* Left Cream Serial Margin */}
+          <View style={styles.pesoLeftPaperEdge}>
+            <Text style={styles.pesoVerticalSerial} numberOfLines={1}>
+              AA996234
+            </Text>
+          </View>
+
+          {/* Engraved Guilloché Frame */}
+          <View style={styles.pesoInnerFrameWithMargin} />
+
+          {/* Top Header Micro-Banner */}
+          <Text style={styles.pesoHeaderRepublic} numberOfLines={1}>
+            REPUBLIKA NG PILIPINAS
+          </Text>
+
+          {/* Baybayin ("Pilipinas") Watermark Emblem */}
+          <View style={styles.pesoSealCircle}>
+            <Text style={styles.pesoBaybayinGlyph}>ᜉᜒ</Text>
+          </View>
+
+          {/* True See-Through Polymer Window (reveals dark leather beneath) */}
+          <View style={styles.pesoPolymerClearWindow}>
+            <View style={styles.pesoPolymerRosette} />
+          </View>
+
+          {/* Segmented Holographic Security Thread */}
+          <View style={styles.pesoSecurityStrip}>
+            <View style={styles.pesoThreadDash} />
+            <View style={styles.pesoThreadDash} />
+            <View style={styles.pesoThreadDash} />
+            <View style={styles.pesoThreadDash} />
+          </View>
+
+          {/* Top-Right Bold Denomination */}
+          <Text style={styles.pesoCornerDenom1000}>1000</Text>
+        </Animated.View>
+
+        {/* Front Stitched Leather Pocket Flap */}
+        <View style={styles.walletFrontPocket}>
+          <View style={styles.walletPocketTopRim} />
+          <View style={styles.walletPocketStitch} />
+          <View style={styles.walletThumbNotch} />
+        </View>
+      </View>
+    );
+  }
+
   if (brand?.id === "brand:gcash") {
     return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
@@ -495,9 +861,7 @@ export default function DashboardScreen({ onOpenCalendar }) {
           </View>
 
           <Text style={[styles.summaryAmount, { color: theme.text }]}>
-            {hideBalances
-              ? "₱ ••••••"
-              : `₱${totalBalance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+            {hideBalances ? "₱ ••••••" : formatCardCurrency(totalBalance)}
           </Text>
         </View>
 
@@ -557,7 +921,10 @@ export default function DashboardScreen({ onOpenCalendar }) {
           horizontal
           showsHorizontalScrollIndicator={false}
           style={styles.accountsRow}
-          contentContainerStyle={styles.accountsRowContent}
+          contentContainerStyle={[
+            styles.accountsRowContent,
+            { paddingVertical: 6 },
+          ]}
           keyboardShouldPersistTaps="handled"
         >
           {accounts.map((account, index) => {
@@ -566,6 +933,8 @@ export default function DashboardScreen({ onOpenCalendar }) {
             const isSelected = selectedWalletId === account.id;
             const isDimmed = selectedWalletId !== null && !isSelected;
             const activeBorder = brand?.borderActive || "#FFFFFF";
+            const isNegative = Number(account.balance) < 0;
+
             const titleColor =
               brand?.id === "brand:maya"
                 ? "#00E07D"
@@ -587,33 +956,56 @@ export default function DashboardScreen({ onOpenCalendar }) {
                 .trim()
                 .toLowerCase() === "savings";
 
+            const cardBg = isCash ? "#141518" : bgColor;
+
+            const shimmerTint = isCash
+              ? "rgba(253, 224, 71, 0.22)"
+              : brand?.id === "brand:maya"
+                ? "rgba(0, 224, 125, 0.16)"
+                : brand?.id === "brand:gotyme"
+                  ? "rgba(6, 229, 214, 0.16)"
+                  : isSavings
+                    ? "rgba(56, 189, 248, 0.18)"
+                    : "rgba(255, 255, 255, 0.16)";
+
             return (
-              <TouchableOpacity
+              <ShimmeringAccountCard
                 key={account.id}
+                cardWidth={214}
+                delay={index * 700}
+                tint={shimmerTint}
+                isSelected={isSelected}
+                isDimmed={isDimmed}
+                isCash={isCash}
+                brand={isCash ? BRAND_STYLES["brand:cash"] : brand}
+                accentColor={accentColor}
                 style={[
                   styles.physicalCard,
                   {
-                    backgroundColor: bgColor,
+                    backgroundColor: cardBg,
                     borderColor: isSelected
                       ? activeBorder
-                      : "rgba(255, 255, 255, 0.2)",
+                      : isCash
+                        ? "rgba(148, 163, 184, 0.32)"
+                        : "rgba(255, 255, 255, 0.2)",
+                    borderTopColor: isSelected
+                      ? activeBorder
+                      : isCash
+                        ? "rgba(255, 255, 255, 0.24)"
+                        : "rgba(255, 255, 255, 0.34)",
                     borderWidth: isSelected ? 2 : 1,
-                    opacity: isDimmed ? 0.52 : 1,
-                    transform: [{ scale: isSelected ? 1.01 : 1 }],
                   },
                 ]}
                 onPress={() => handleSelectWalletFilter(account)}
                 onLongPress={() => handleOpenWalletMenu(account)}
                 activeOpacity={0.88}
               >
-                <CardArtwork brand={brand} accentColor={accentColor} />
-
                 {/* Top Row: Brand Mark + Account Name + Menu */}
                 <View style={styles.cardTopRow}>
                   <View style={styles.cardBrandRow}>
                     <CardMark
                       icon={account.icon}
-                      brand={brand}
+                      brand={isCash ? BRAND_STYLES["brand:cash"] : brand}
                       accentColor={accentColor}
                       size={24}
                     />
@@ -710,10 +1102,16 @@ export default function DashboardScreen({ onOpenCalendar }) {
                           ? "VAULT BALANCE"
                           : "AVAILABLE BALANCE"}
                     </Text>
-                    <Text style={styles.accountBalance} numberOfLines={1}>
+                    <Text
+                      style={[
+                        styles.accountBalance,
+                        !hideBalances && isNegative && { color: "#FECACA" },
+                      ]}
+                      numberOfLines={1}
+                    >
                       {hideBalances
                         ? "₱ ••••••"
-                        : `₱${account.balance.toLocaleString("en-US", { minimumFractionDigits: 2 })}`}
+                        : formatCardCurrency(account.balance)}
                     </Text>
                   </View>
 
@@ -763,7 +1161,7 @@ export default function DashboardScreen({ onOpenCalendar }) {
                     </View>
                   )}
                 </View>
-              </TouchableOpacity>
+              </ShimmeringAccountCard>
             );
           })}
         </ScrollView>
@@ -896,6 +1294,33 @@ export default function DashboardScreen({ onOpenCalendar }) {
                 </Text>
               </TouchableOpacity>
             )}
+          </View>
+        ) : showAllTransactions || isSearchingOrFiltering ? (
+          <View
+            style={[
+              styles.expandedActivityContainer,
+              {
+                backgroundColor: theme.cardBg,
+                borderColor: theme.border,
+              },
+            ]}
+          >
+            <ScrollView
+              nestedScrollEnabled={true}
+              showsVerticalScrollIndicator={true}
+              contentContainerStyle={styles.expandedActivityContent}
+              keyboardShouldPersistTaps="handled"
+            >
+              {displayedTransactions.map((item) => (
+                <SwipeableCard
+                  key={item.id}
+                  item={item}
+                  onEdit={handleEdit}
+                  onDelete={handleDelete}
+                  onDuplicate={handleDuplicate}
+                />
+              ))}
+            </ScrollView>
           </View>
         ) : (
           displayedTransactions.map((item) => (
@@ -1258,7 +1683,7 @@ const styles = StyleSheet.create({
   smallAddText: { fontSize: 11, fontWeight: "600", marginLeft: 3 },
   sectionSubtitle: { fontSize: 11, marginBottom: 10 },
   accountsRow: { marginBottom: 14 },
-  accountsRowContent: { paddingVertical: 2, paddingRight: 6 },
+  accountsRowContent: { paddingVertical: 6, paddingRight: 6 },
   physicalCard: {
     width: 214,
     height: 128,
@@ -1299,6 +1724,335 @@ const styles = StyleSheet.create({
     height: 180,
     backgroundColor: "rgba(255, 255, 255, 0.08)",
     transform: [{ rotate: "24deg" }],
+  },
+  walletBackStitch: {
+    position: "absolute",
+    top: 4,
+    left: 4,
+    right: 4,
+    bottom: 4,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(148, 163, 184, 0.32)",
+  },
+  pesoBill100: {
+    position: "absolute",
+    top: 25,
+    right: 9,
+    width: 80,
+    height: 62,
+    borderRadius: 4,
+    backgroundColor: "#6D28D9",
+    borderWidth: 1,
+    borderColor: "#FAF5FF",
+    transform: [{ rotate: "10deg" }],
+    overflow: "hidden",
+    elevation: 2,
+    shadowColor: "#000",
+    shadowOffset: { width: -1, height: 1 },
+    shadowOpacity: 0.35,
+    shadowRadius: 2,
+  },
+  pesoBodyLight100: {
+    position: "absolute",
+    top: 14,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#A855F7",
+    opacity: 0.65,
+  },
+  pesoGuillocheWave100: {
+    position: "absolute",
+    top: 8,
+    left: -10,
+    width: 70,
+    height: 45,
+    borderRadius: 24,
+    borderWidth: 4,
+    borderColor: "rgba(243, 232, 255, 0.16)",
+  },
+  pesoBill500: {
+    position: "absolute",
+    top: 22,
+    right: 23,
+    width: 84,
+    height: 64,
+    borderRadius: 4,
+    backgroundColor: "#D97706",
+    borderWidth: 1,
+    borderColor: "#FFFBEB",
+    transform: [{ rotate: "1deg" }],
+    overflow: "hidden",
+    elevation: 3,
+    shadowColor: "#000",
+    shadowOffset: { width: -1, height: 1 },
+    shadowOpacity: 0.4,
+    shadowRadius: 2,
+  },
+  pesoBodyLight500: {
+    position: "absolute",
+    top: 14,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#FDE047",
+    opacity: 0.72,
+  },
+  pesoGuillocheWave500: {
+    position: "absolute",
+    top: 8,
+    left: -10,
+    width: 72,
+    height: 46,
+    borderRadius: 24,
+    borderWidth: 4,
+    borderColor: "rgba(254, 252, 232, 0.28)",
+  },
+  pesoBill1000: {
+    position: "absolute",
+    top: 24,
+    right: 38,
+    width: 88,
+    height: 66,
+    borderRadius: 4,
+    backgroundColor: "#0369A1",
+    borderWidth: 1,
+    borderColor: "#F0F9FF",
+    transform: [{ rotate: "-8deg" }],
+    overflow: "hidden",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: -1, height: 1 },
+    shadowOpacity: 0.45,
+    shadowRadius: 2.5,
+  },
+  pesoBodyLight1000: {
+    position: "absolute",
+    top: 14,
+    left: 14,
+    right: 0,
+    bottom: 0,
+    backgroundColor: "#38BDF8",
+    opacity: 0.58,
+  },
+  pesoGuillocheWave1000: {
+    position: "absolute",
+    top: 10,
+    left: 10,
+    width: 68,
+    height: 46,
+    borderRadius: 24,
+    borderWidth: 4,
+    borderColor: "rgba(224, 242, 254, 0.2)",
+  },
+  pesoLeftPaperEdge: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    width: 14,
+    backgroundColor: "#F8FAFC",
+    borderRightWidth: 0.8,
+    borderRightColor: "rgba(15, 23, 42, 0.14)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  pesoVerticalSerial: {
+    fontSize: 4.5,
+    fontWeight: "800",
+    color: "#1E293B",
+    letterSpacing: 0.3,
+    transform: [{ rotate: "-90deg" }],
+    width: 34,
+    textAlign: "center",
+  },
+  pesoHeaderRepublic: {
+    position: "absolute",
+    top: 3.5,
+    left: 17,
+    fontSize: 3.6,
+    fontWeight: "800",
+    color: "rgba(240, 249, 255, 0.88)",
+    letterSpacing: 0.2,
+  },
+  pesoInnerFrame: {
+    position: "absolute",
+    top: 2.5,
+    bottom: 2.5,
+    left: 2.5,
+    right: 2.5,
+    borderRadius: 2.5,
+    borderWidth: 0.7,
+    borderColor: "rgba(255, 255, 255, 0.45)",
+  },
+  pesoInnerFrameWithMargin: {
+    position: "absolute",
+    top: 2.5,
+    bottom: 2.5,
+    left: 16.5,
+    right: 2.5,
+    borderRadius: 2.5,
+    borderWidth: 0.7,
+    borderColor: "rgba(255, 255, 255, 0.48)",
+  },
+  pesoSealCircle: {
+    position: "absolute",
+    top: 15,
+    left: 21,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: "rgba(255, 255, 255, 0.15)",
+    borderWidth: 0.9,
+    borderColor: "rgba(255, 255, 255, 0.4)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  pesoBaybayinGlyph: {
+    fontSize: 9,
+    fontWeight: "800",
+    color: "rgba(255, 255, 255, 0.78)",
+  },
+  pesoPolymerClearWindow: {
+    position: "absolute",
+    top: 17,
+    right: 17,
+    width: 11,
+    height: 16,
+    borderRadius: 5.5,
+    backgroundColor: "#141518",
+    borderWidth: 1,
+    borderColor: "rgba(186, 230, 253, 0.85)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  pesoPolymerRosette: {
+    width: 5,
+    height: 5,
+    borderRadius: 2.5,
+    backgroundColor: "rgba(253, 224, 71, 0.75)",
+  },
+  pesoSecurityStrip: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    right: 11,
+    width: 3.5,
+    backgroundColor: "rgba(254, 240, 138, 0.35)",
+    borderLeftWidth: 0.4,
+    borderRightWidth: 0.4,
+    borderColor: "rgba(255, 255, 255, 0.7)",
+    justifyContent: "space-evenly",
+    alignItems: "center",
+    paddingVertical: 3,
+  },
+  pesoThreadDash: {
+    width: 2.8,
+    height: 2.2,
+    backgroundColor: "#B45309",
+    opacity: 0.75,
+  },
+  pesoCornerDenom1000: {
+    position: "absolute",
+    top: 3,
+    right: 4,
+    color: "#FFFFFF",
+    fontSize: 10.5,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+    textShadowColor: "rgba(3, 105, 161, 0.9)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 1.5,
+  },
+  pesoCornerDenom500: {
+    position: "absolute",
+    top: 3,
+    right: 4.5,
+    color: "#451A03",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+  },
+  pesoCornerDenom100: {
+    position: "absolute",
+    top: 3,
+    right: 4.5,
+    color: "#FFFFFF",
+    fontSize: 10,
+    fontWeight: "900",
+    letterSpacing: -0.4,
+    textShadowColor: "rgba(76, 29, 149, 0.85)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 1.5,
+  },
+  walletFrontPocket: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 68,
+    backgroundColor: "#1F2127",
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+    borderTopWidth: 1.5,
+    borderTopColor: "#3F4451",
+    elevation: 4,
+    shadowColor: "#000",
+    shadowOffset: { width: 0, height: -2 },
+    shadowOpacity: 0.45,
+    shadowRadius: 4,
+  },
+  walletPocketTopRim: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 1.5,
+    backgroundColor: "rgba(255, 255, 255, 0.14)",
+  },
+  walletPocketStitch: {
+    position: "absolute",
+    top: 5,
+    left: 6,
+    right: 6,
+    bottom: 4,
+    borderTopLeftRadius: 10,
+    borderTopRightRadius: 10,
+    borderBottomLeftRadius: 11,
+    borderBottomRightRadius: 11,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: "rgba(203, 213, 225, 0.36)",
+  },
+  walletThumbNotch: {
+    position: "absolute",
+    top: -1,
+    alignSelf: "center",
+    width: 42,
+    height: 9,
+    borderBottomLeftRadius: 12,
+    borderBottomRightRadius: 12,
+    backgroundColor: "#141518",
+    borderBottomWidth: 1,
+    borderLeftWidth: 1,
+    borderRightWidth: 1,
+    borderColor: "#3F4451",
+  },
+  cashCurrencyPill: {
+    backgroundColor: "rgba(0, 0, 0, 0.34)",
+    paddingHorizontal: 7,
+    paddingVertical: 2.5,
+    borderRadius: 5,
+    borderWidth: 1,
+    borderColor: "rgba(203, 213, 225, 0.28)",
+  },
+  cashCurrencyPillText: {
+    color: "#E2E8F0",
+    fontSize: 8,
+    fontWeight: "800",
+    letterSpacing: 0.7,
   },
   gcashTriangle: {
     position: "absolute",
@@ -1862,5 +2616,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     fontSize: 13,
     color: "#FFFFFF",
+  },
+  expandedActivityContainer: {
+    height: 360,
+    borderRadius: 12,
+    borderWidth: 1,
+    overflow: "hidden",
+  },
+  expandedActivityContent: {
+    padding: 8,
   },
 });
