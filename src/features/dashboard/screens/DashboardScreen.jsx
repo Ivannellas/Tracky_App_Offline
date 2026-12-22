@@ -18,6 +18,12 @@ import {
   deleteAccount,
   updateAccountsOrder,
 } from "../../../api/accountsRepo";
+import SwipeableBalanceCard from "../components/SwipeableBalanceCard";
+import VaultScreen from "../../vault/screens/VaultScreen";
+import {
+  getIncludeVaultInNetBalance,
+  getTotalVaultBalance,
+} from "../../../api/vaultsRepo";
 import {
   getAllTransactions,
   deleteTransaction,
@@ -356,150 +362,26 @@ const shimmerStyles = StyleSheet.create({
   },
 });
 
-function CardArtwork({ brand, accentColor, peekAnim }) {
+function CardArtwork({ brand, accentColor }) {
   if (brand?.id === "brand:cash") {
-    const progress = peekAnim || new Animated.Value(0);
-
-    const bill1000TranslateY = progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0, -6],
-    });
-    const bill1000Rotate = progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: ["-8deg", "-12deg"],
-    });
-
-    const bill500TranslateY = progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0, -8],
-    });
-    const bill500Rotate = progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: ["1deg", "2deg"],
-    });
-
-    const bill100TranslateY = progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0, -5],
-    });
-    const bill100Rotate = progress.interpolate({
-      inputRange: [0, 1],
-      outputRange: ["10deg", "14deg"],
-    });
-
     return (
       <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-        {/* Outer Leather Back-Shell Stitching */}
+        {/* Soft Mint-Sunburst Glow */}
+        <View style={styles.walletMintGlow} />
+        <View style={styles.walletMintBubble} />
+
+        {/* Outer Cream-Mint Dashed Stitching */}
         <View style={styles.walletBackStitch} />
 
-        {/* Back Bill: ₱100 NGC Violet Note */}
-        <Animated.View
-          style={[
-            styles.pesoBill100,
-            {
-              transform: [
-                { translateY: bill100TranslateY },
-                { rotate: bill100Rotate },
-              ],
-            },
-          ]}
-        >
-          {/* Two-Tone Banknote Paper Layer */}
-          <View style={styles.pesoBodyLight100} />
-          <View style={styles.pesoGuillocheWave100} />
-          <View style={styles.pesoInnerFrame} />
-
-          {/* Segmented Windowed Security Thread */}
-          <View style={styles.pesoSecurityStrip}>
-            <View style={styles.pesoThreadDash} />
-            <View style={styles.pesoThreadDash} />
-            <View style={styles.pesoThreadDash} />
+        {/* Cute Side Snap Strap with Happy Gold Coin Button */}
+        <View style={styles.walletSnapStrap}>
+          <View style={styles.walletSnapStrapStitch} />
+          <View style={styles.walletSnapRivet}>
+            <Text style={styles.walletCoinFace}>₱</Text>
           </View>
+        </View>
 
-          <Text style={styles.pesoCornerDenom100}>100</Text>
-        </Animated.View>
-
-        {/* Middle Bill: ₱500 NGC Ochre-Gold Note */}
-        <Animated.View
-          style={[
-            styles.pesoBill500,
-            {
-              transform: [
-                { translateY: bill500TranslateY },
-                { rotate: bill500Rotate },
-              ],
-            },
-          ]}
-        >
-          {/* Two-Tone Banknote Paper Layer */}
-          <View style={styles.pesoBodyLight500} />
-          <View style={styles.pesoGuillocheWave500} />
-          <View style={styles.pesoInnerFrame} />
-
-          {/* Segmented Windowed Security Thread */}
-          <View style={styles.pesoSecurityStrip}>
-            <View style={styles.pesoThreadDash} />
-            <View style={styles.pesoThreadDash} />
-            <View style={styles.pesoThreadDash} />
-          </View>
-
-          <Text style={styles.pesoCornerDenom500}>500</Text>
-        </Animated.View>
-
-        {/* Front Bill: ₱1000 Polymer Sky-Blue Note */}
-        <Animated.View
-          style={[
-            styles.pesoBill1000,
-            {
-              transform: [
-                { translateY: bill1000TranslateY },
-                { rotate: bill1000Rotate },
-              ],
-            },
-          ]}
-        >
-          {/* Two-Tone Polymer Banknote Field */}
-          <View style={styles.pesoBodyLight1000} />
-          <View style={styles.pesoGuillocheWave1000} />
-
-          {/* Left Cream Serial Margin */}
-          <View style={styles.pesoLeftPaperEdge}>
-            <Text style={styles.pesoVerticalSerial} numberOfLines={1}>
-              AA996234
-            </Text>
-          </View>
-
-          {/* Engraved Guilloché Frame */}
-          <View style={styles.pesoInnerFrameWithMargin} />
-
-          {/* Top Header Micro-Banner */}
-          <Text style={styles.pesoHeaderRepublic} numberOfLines={1}>
-            REPUBLIKA NG PILIPINAS
-          </Text>
-
-          {/* Baybayin ("Pilipinas") Watermark Emblem */}
-          <View style={styles.pesoSealCircle}>
-            <Text style={styles.pesoBaybayinGlyph}>ᜉᜒ</Text>
-          </View>
-
-          {/* True See-Through Polymer Window (reveals dark leather beneath) */}
-          <View style={styles.pesoPolymerClearWindow}>
-            <View style={styles.pesoPolymerRosette} />
-          </View>
-
-          {/* Segmented Holographic Security Thread */}
-          <View style={styles.pesoSecurityStrip}>
-            <View style={styles.pesoThreadDash} />
-            <View style={styles.pesoThreadDash} />
-            <View style={styles.pesoThreadDash} />
-            <View style={styles.pesoThreadDash} />
-          </View>
-
-          {/* Top-Right Bold Denomination */}
-          <Text style={styles.pesoCornerDenom1000}>1000</Text>
-        </Animated.View>
-
-        {/* Front Stitched Leather Pocket Flap */}
+        {/* Fresh Jade-Mint Front Pocket with Cute Curved Notch */}
         <View style={styles.walletFrontPocket}>
           <View style={styles.walletPocketTopRim} />
           <View style={styles.walletPocketStitch} />
@@ -636,10 +518,23 @@ export default function DashboardScreen({ onOpenCalendar }) {
   const [accounts, setAccounts] = useState([]);
   const [recentTransactions, setRecentTransactions] = useState([]);
 
+  // Vault Depth Transition State (0 = Dashboard, 1 = Vault)
+  const [isVaultOpen, setIsVaultOpen] = useState(false);
+  const [vaultTotal, setVaultTotal] = useState(0);
+  const [includeVaultInNet, setIncludeVaultInNet] = useState(false);
+  const vaultTransitionAnim = useRef(new Animated.Value(0)).current;
+
   // Search & Filter State
   const [searchQuery, setSearchQuery] = useState("");
   const [filterType, setFilterType] = useState("all");
   const [selectedWalletId, setSelectedWalletId] = useState(null);
+
+  // Center Lock/Unlock Visual Indicator State
+  // mode: null | 'unlocking' | 'locking'
+  const [lockBadgeMode, setLockBadgeMode] = useState(null);
+  const [lockBadgeClosed, setLockBadgeClosed] = useState(true);
+  const badgeOpacity = useRef(new Animated.Value(0)).current;
+  const badgeScale = useRef(new Animated.Value(0.85)).current;
 
   // Limit State
   const [showAllTransactions, setShowAllTransactions] = useState(false);
@@ -669,6 +564,51 @@ export default function DashboardScreen({ onOpenCalendar }) {
     onConfirm: null,
   });
 
+  const playCenterLockCue = (mode, onHalfwaySwitch, onComplete) => {
+    const isUnlocking = mode === "unlocking";
+    setLockBadgeMode(mode);
+    setLockBadgeClosed(isUnlocking); // Starts closed when unlocking; starts open when locking
+    badgeOpacity.setValue(0);
+    badgeScale.setValue(0.88);
+
+    // Phase 1: Privacy veil obscures the screen + center padlock appears (160ms)
+    Animated.parallel([
+      Animated.timing(badgeOpacity, {
+        toValue: 1,
+        duration: 160,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.spring(badgeScale, {
+        toValue: 1,
+        friction: 7,
+        tension: 120,
+        useNativeDriver: true,
+      }),
+    ]).start(() => {
+      // Phase 2: Screen is fully obscured — swap Vault/Dashboard behind the veil
+      if (onHalfwaySwitch) onHalfwaySwitch();
+
+      // Phase 3: Snap the center padlock open/closed while still obscured (160ms)
+      setTimeout(() => {
+        setLockBadgeClosed(!isUnlocking);
+
+        // Phase 4: Hold unlocked/locked state briefly (180ms), then clear the blur veil (220ms)
+        setTimeout(() => {
+          Animated.timing(badgeOpacity, {
+            toValue: 0,
+            duration: 220,
+            easing: Easing.out(Easing.cubic),
+            useNativeDriver: true,
+          }).start(() => {
+            setLockBadgeMode(null);
+            if (onComplete) onComplete();
+          });
+        }, 180);
+      }, 160);
+    });
+  };
+
   const showAlert = (title, message, isConfirm = false, onConfirm = null) => {
     setCustomAlert({ visible: true, title, message, isConfirm, onConfirm });
   };
@@ -682,7 +622,64 @@ export default function DashboardScreen({ onOpenCalendar }) {
     const loadedAccounts = getAllAccounts();
     setAccounts(loadedAccounts);
     setRecentTransactions(getAllTransactions());
+    setVaultTotal(getTotalVaultBalance());
+    setIncludeVaultInNet(getIncludeVaultInNetBalance());
   };
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (nextAppState) => {
+      if (nextAppState !== "active" && isVaultOpen) {
+        loadDashboardData();
+        vaultTransitionAnim.setValue(0);
+        setLockBadgeMode(null);
+        setIsVaultOpen(false);
+      }
+    });
+
+    return () => subscription.remove();
+  }, [isVaultOpen]);
+
+  const handleFlipToVault = () => {
+    playCenterLockCue("unlocking", () => {
+      setIsVaultOpen(true);
+      vaultTransitionAnim.setValue(0);
+      Animated.timing(vaultTransitionAnim, {
+        toValue: 1,
+        duration: 260,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+    });
+  };
+
+  const handleFlipToDashboard = () => {
+    loadDashboardData();
+    playCenterLockCue("locking", () => {
+      Animated.timing(vaultTransitionAnim, {
+        toValue: 0,
+        duration: 260,
+        easing: Easing.inOut(Easing.cubic),
+        useNativeDriver: true,
+      }).start(() => {
+        setIsVaultOpen(false);
+      });
+    });
+  };
+
+  const vaultScale = vaultTransitionAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.94, 1],
+  });
+
+  const vaultOpacity = vaultTransitionAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 1],
+  });
+
+  const dashboardScale = vaultTransitionAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 0.96],
+  });
 
   const resetWalletFilter = () => {
     setShowAllTransactions(false);
@@ -711,13 +708,11 @@ export default function DashboardScreen({ onOpenCalendar }) {
     );
   };
 
-  // Single tap toggles filtering Recent Activity by that wallet
   const handleSelectWalletFilter = (account) => {
     setShowAllTransactions(false);
     setSelectedWalletId((prev) => (prev === account.id ? null : account.id));
   };
 
-  // Long press or tapping the 3-dot icon opens wallet management options
   const handleOpenWalletMenu = (account) => {
     setActiveWallet(account);
     setWalletActionModalVisible(true);
@@ -810,271 +805,275 @@ export default function DashboardScreen({ onOpenCalendar }) {
     ? getCardVisualMeta(activeWallet, activeWalletIndex)
     : null;
 
+  const displayedNetBalance =
+    (Number(totalBalance) || 0) + (includeVaultInNet ? vaultTotal : 0);
+
   return (
     <View style={[styles.mainContainer, { backgroundColor: theme.bg }]}>
-      <ScrollView
-        style={styles.container}
-        contentContainerStyle={styles.content}
-        keyboardShouldPersistTaps="handled"
+      <Animated.View
+        style={[
+          styles.mainContainer,
+          {
+            backgroundColor: theme.bg,
+            transform: [{ scale: dashboardScale }],
+          },
+        ]}
+        pointerEvents={isVaultOpen ? "none" : "auto"}
       >
-        {/* Top Header Row */}
-        <View style={styles.appHeader}>
-          <View>
-            <Text style={[styles.appName, { color: theme.text }]}>Trackly</Text>
-            <Text style={[styles.appSubtitle, { color: theme.subText }]}>
-              Overview & Activity
-            </Text>
-          </View>
-          <TouchableOpacity
-            style={[
-              styles.headerIconButton,
-              { backgroundColor: theme.cardBg, borderColor: theme.border },
-            ]}
-            onPress={onOpenCalendar}
-            activeOpacity={0.8}
-          >
-            <Ionicons name="calendar-outline" size={24} color={theme.primary} />
-          </TouchableOpacity>
-        </View>
-
-        {/* Net Worth Summary Card */}
-        <View
-          style={[
-            styles.summaryCard,
-            { backgroundColor: theme.cardBg, borderColor: theme.border },
-          ]}
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
         >
-          <View style={styles.summaryHeaderRow}>
-            <Text style={[styles.summaryLabel, { color: theme.subText }]}>
-              Total Net Balance
-            </Text>
+          {/* Top Header Row */}
+          <View style={styles.appHeader}>
+            <View>
+              <Text style={[styles.appName, { color: theme.text }]}>
+                Trackly
+              </Text>
+              <Text style={[styles.appSubtitle, { color: theme.subText }]}>
+                Overview & Activity
+              </Text>
+            </View>
             <TouchableOpacity
-              onPress={() => setHideBalances(!hideBalances)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              style={[
+                styles.headerIconButton,
+                { backgroundColor: theme.cardBg, borderColor: theme.border },
+              ]}
+              onPress={onOpenCalendar}
+              activeOpacity={0.8}
             >
               <Ionicons
-                name={hideBalances ? "eye-off-outline" : "eye-outline"}
-                size={18}
-                color={theme.subText}
+                name="calendar-outline"
+                size={24}
+                color={theme.primary}
               />
             </TouchableOpacity>
           </View>
 
-          <Text style={[styles.summaryAmount, { color: theme.text }]}>
-            {hideBalances ? "₱ ••••••" : formatCardCurrency(totalBalance)}
-          </Text>
-        </View>
+          {/* Swipeable Net Worth Summary Card */}
+          <SwipeableBalanceCard
+            theme={theme}
+            totalBalanceFormatted={formatCardCurrency(displayedNetBalance)}
+            vaultBalanceFormatted={formatCardCurrency(vaultTotal)}
+            includeVaultInNet={includeVaultInNet}
+            hideBalances={hideBalances}
+            onToggleHideBalances={() => setHideBalances(!hideBalances)}
+            onUnlockVault={handleFlipToVault}
+          />
 
-        {/* Wallets Header & Action Buttons */}
-        <View style={styles.rowBetween}>
-          <Text style={[styles.sectionTitle, { color: theme.text }]}>
-            Your Wallets
-          </Text>
-          <View style={styles.walletActionBtnsRow}>
-            {accounts.length >= 2 && (
+          {/* Wallets Header & Action Buttons */}
+          <View style={styles.rowBetween}>
+            <Text style={[styles.sectionTitle, { color: theme.text }]}>
+              Your Wallets
+            </Text>
+            <View style={styles.walletActionBtnsRow}>
+              {accounts.length >= 2 && (
+                <TouchableOpacity
+                  onPress={() => setTransferModalVisible(true)}
+                  style={[
+                    styles.smallAddBtn,
+                    {
+                      backgroundColor: theme.cardBg,
+                      borderColor: theme.primary,
+                      marginRight: 6,
+                    },
+                  ]}
+                  activeOpacity={0.8}
+                >
+                  <Ionicons
+                    name="swap-vertical"
+                    size={14}
+                    color={theme.primary}
+                  />
+                  <Text style={[styles.smallAddText, { color: theme.primary }]}>
+                    Transfer
+                  </Text>
+                </TouchableOpacity>
+              )}
+
               <TouchableOpacity
-                onPress={() => setTransferModalVisible(true)}
+                onPress={() => setAccountModalVisible(true)}
                 style={[
                   styles.smallAddBtn,
                   {
                     backgroundColor: theme.cardBg,
                     borderColor: theme.primary,
-                    marginRight: 6,
                   },
                 ]}
                 activeOpacity={0.8}
               >
-                <Ionicons
-                  name="swap-vertical"
-                  size={14}
-                  color={theme.primary}
-                />
+                <Ionicons name="add" size={16} color={theme.primary} />
                 <Text style={[styles.smallAddText, { color: theme.primary }]}>
-                  Transfer
+                  Add Wallet
                 </Text>
               </TouchableOpacity>
-            )}
-
-            <TouchableOpacity
-              onPress={() => setAccountModalVisible(true)}
-              style={[
-                styles.smallAddBtn,
-                { backgroundColor: theme.cardBg, borderColor: theme.primary },
-              ]}
-              activeOpacity={0.8}
-            >
-              <Ionicons name="add" size={16} color={theme.primary} />
-              <Text style={[styles.smallAddText, { color: theme.primary }]}>
-                Add Wallet
-              </Text>
-            </TouchableOpacity>
+            </View>
           </View>
-        </View>
-        <Text style={[styles.sectionSubtitle, { color: theme.subText }]}>
-          {selectedWalletObj
-            ? `Filtering by ${selectedWalletObj.name} · Tap again to reset`
-            : "Tap a card to filter activity · Hold or tap ⋮ to manage"}
-        </Text>
+          <Text style={[styles.sectionSubtitle, { color: theme.subText }]}>
+            {selectedWalletObj
+              ? `Filtering by ${selectedWalletObj.name} · Tap again to reset`
+              : "Tap a card to filter activity · Hold or tap ⋮ to manage"}
+          </Text>
 
-        {/* Physical Account Cards Carousel */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          style={styles.accountsRow}
-          contentContainerStyle={[
-            styles.accountsRowContent,
-            { paddingVertical: 6 },
-          ]}
-          keyboardShouldPersistTaps="handled"
-        >
-          {accounts.map((account, index) => {
-            const { brand, bgColor, chipType, accentColor, lastFour } =
-              getCardVisualMeta(account, index);
-            const isSelected = selectedWalletId === account.id;
-            const isDimmed = selectedWalletId !== null && !isSelected;
-            const activeBorder = brand?.borderActive || "#FFFFFF";
-            const isNegative = Number(account.balance) < 0;
+          {/* Physical Account Cards Carousel */}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.accountsRow}
+            contentContainerStyle={[
+              styles.accountsRowContent,
+              { paddingVertical: 6 },
+            ]}
+            keyboardShouldPersistTaps="handled"
+          >
+            {accounts.map((account, index) => {
+              const { brand, bgColor, chipType, accentColor, lastFour } =
+                getCardVisualMeta(account, index);
+              const isSelected = selectedWalletId === account.id;
+              const isDimmed = selectedWalletId !== null && !isSelected;
+              const activeBorder = brand?.borderActive || "#FFFFFF";
+              const isNegative = Number(account.balance) < 0;
 
-            const titleColor =
-              brand?.id === "brand:maya"
-                ? "#00E07D"
-                : brand?.id === "brand:gotyme"
-                  ? "#06E5D6"
-                  : "#FFFFFF";
+              const titleColor =
+                brand?.id === "brand:maya"
+                  ? "#00E07D"
+                  : brand?.id === "brand:gotyme"
+                    ? "#06E5D6"
+                    : "#FFFFFF";
 
-            const isCash =
-              brand?.id === "brand:cash" ||
-              account?.icon === "brand:cash" ||
-              String(account?.name || "")
-                .trim()
-                .toLowerCase() === "cash";
+              const isCash =
+                brand?.id === "brand:cash" ||
+                account?.icon === "brand:cash" ||
+                String(account?.name || "")
+                  .trim()
+                  .toLowerCase() === "cash";
 
-            const isSavings =
-              brand?.id === "brand:savings" ||
-              account?.icon === "brand:savings" ||
-              String(account?.name || "")
-                .trim()
-                .toLowerCase() === "savings";
+              const isSavings =
+                brand?.id === "brand:savings" ||
+                account?.icon === "brand:savings" ||
+                String(account?.name || "")
+                  .trim()
+                  .toLowerCase() === "savings";
 
-            const cardBg = isCash ? "#141518" : bgColor;
+              const cardBg = isCash ? "#141518" : bgColor;
 
-            const shimmerTint = isCash
-              ? "rgba(253, 224, 71, 0.22)"
-              : brand?.id === "brand:maya"
-                ? "rgba(0, 224, 125, 0.16)"
-                : brand?.id === "brand:gotyme"
-                  ? "rgba(6, 229, 214, 0.16)"
-                  : isSavings
-                    ? "rgba(56, 189, 248, 0.18)"
-                    : "rgba(255, 255, 255, 0.16)";
+              const shimmerTint = isCash
+                ? "rgba(253, 224, 71, 0.22)"
+                : brand?.id === "brand:maya"
+                  ? "rgba(0, 224, 125, 0.16)"
+                  : brand?.id === "brand:gotyme"
+                    ? "rgba(6, 229, 214, 0.16)"
+                    : isSavings
+                      ? "rgba(56, 189, 248, 0.18)"
+                      : "rgba(255, 255, 255, 0.16)";
 
-            return (
-              <ShimmeringAccountCard
-                key={account.id}
-                cardWidth={214}
-                delay={index * 700}
-                tint={shimmerTint}
-                isSelected={isSelected}
-                isDimmed={isDimmed}
-                isCash={isCash}
-                brand={isCash ? BRAND_STYLES["brand:cash"] : brand}
-                accentColor={accentColor}
-                style={[
-                  styles.physicalCard,
-                  {
-                    backgroundColor: cardBg,
-                    borderColor: isSelected
-                      ? activeBorder
-                      : isCash
-                        ? "rgba(148, 163, 184, 0.32)"
-                        : "rgba(255, 255, 255, 0.2)",
-                    borderTopColor: isSelected
-                      ? activeBorder
-                      : isCash
-                        ? "rgba(255, 255, 255, 0.24)"
-                        : "rgba(255, 255, 255, 0.34)",
-                    borderWidth: isSelected ? 2 : 1,
-                  },
-                ]}
-                onPress={() => handleSelectWalletFilter(account)}
-                onLongPress={() => handleOpenWalletMenu(account)}
-                activeOpacity={0.88}
-              >
-                {/* Top Row: Brand Mark + Account Name + Menu */}
-                <View style={styles.cardTopRow}>
-                  <View style={styles.cardBrandRow}>
-                    <CardMark
-                      icon={account.icon}
-                      brand={isCash ? BRAND_STYLES["brand:cash"] : brand}
-                      accentColor={accentColor}
-                      size={24}
-                    />
-                    <Text
-                      style={[styles.accountName, { color: titleColor }]}
-                      numberOfLines={1}
-                    >
-                      {account.name}
-                    </Text>
-                  </View>
-
-                  <TouchableOpacity
-                    onPress={() => handleOpenWalletMenu(account)}
-                    hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                    style={styles.cardMenuBtn}
-                  >
-                    <Ionicons
-                      name="ellipsis-vertical"
-                      size={14}
-                      color="rgba(255, 255, 255, 0.85)"
-                    />
-                  </TouchableOpacity>
-                </View>
-
-                {/* Middle Row */}
-                {isCash ? (
-                  <View style={styles.cashCleanMiddleRow}>
-                    {isSelected && (
-                      <View style={styles.activeFilterBadge}>
-                        <Text style={styles.activeFilterBadgeText}>
-                          FILTERED
-                        </Text>
-                      </View>
-                    )}
-                  </View>
-                ) : isSavings ? (
-                  <View style={styles.savingsMiddleRow}>
-                    <View style={styles.savingsPill}>
-                      <Ionicons
-                        name="shield-checkmark-outline"
-                        size={11}
-                        color="#FDE68A"
+              return (
+                <ShimmeringAccountCard
+                  key={account.id}
+                  cardWidth={214}
+                  delay={index * 700}
+                  tint={shimmerTint}
+                  isSelected={isSelected}
+                  isDimmed={isDimmed}
+                  isCash={isCash}
+                  brand={isCash ? BRAND_STYLES["brand:cash"] : brand}
+                  accentColor={accentColor}
+                  style={[
+                    styles.physicalCard,
+                    {
+                      backgroundColor: isCash ? "#064E3B" : cardBg,
+                      borderColor: isSelected
+                        ? activeBorder
+                        : isCash
+                          ? "rgba(110, 231, 183, 0.45)"
+                          : "rgba(255, 255, 255, 0.2)",
+                      borderTopColor: isSelected
+                        ? activeBorder
+                        : isCash
+                          ? "rgba(167, 243, 208, 0.55)"
+                          : "rgba(255, 255, 255, 0.34)",
+                      borderWidth: isSelected ? 2 : 1,
+                    },
+                  ]}
+                  onPress={() => handleSelectWalletFilter(account)}
+                  onLongPress={() => handleOpenWalletMenu(account)}
+                  activeOpacity={0.88}
+                >
+                  {/* Luxury Espresso & Saddle Leather Wallet Artwork */}
+                  {isCash && (
+                    <>
+                      {/* Warm top-left leather sheen */}
+                      <View
+                        style={styles.walletLeatherSheen}
+                        pointerEvents="none"
                       />
-                      <Text style={styles.savingsPillText}>RESERVE VAULT</Text>
-                    </View>
 
-                    {isSelected && (
-                      <View style={styles.activeFilterBadge}>
-                        <Text style={styles.activeFilterBadgeText}>
-                          FILTERED
-                        </Text>
+                      {/* Outer perimeter amber saddle-stitch */}
+                      <View
+                        style={styles.walletBackStitch}
+                        pointerEvents="none"
+                      />
+
+                      {/* Subtle embossed vertical bifold crease */}
+                      <View
+                        style={styles.walletBifoldCrease}
+                        pointerEvents="none"
+                      />
+
+                      {/* Right-side stitched leather snap strap + brass button */}
+                      <View style={styles.walletSnapStrap} pointerEvents="none">
+                        <View style={styles.walletSnapStrapStitch} />
+                        <View style={styles.walletSnapRivet}>
+                          <View style={styles.walletSnapRivetCore} />
+                        </View>
                       </View>
-                    )}
-                  </View>
-                ) : (
-                  <View style={styles.chipRow}>
-                    <View
-                      style={[
-                        styles.emvChip,
-                        chipType === "gold"
-                          ? styles.emvChipGold
-                          : styles.emvChipSilver,
-                      ]}
-                    >
-                      <View style={styles.emvLineHorizontal} />
-                      <View style={styles.emvLineVertical} />
+
+                      {/* Warm cocoa front leather pocket with thumb notch */}
+                      <View
+                        style={styles.walletFrontPocket}
+                        pointerEvents="none"
+                      >
+                        <View style={styles.walletPocketTopRim} />
+                        <View style={styles.walletThumbNotch} />
+                        <View style={styles.walletPocketStitch} />
+                      </View>
+                    </>
+                  )}
+
+                  {/* Top Row: Brand Mark + Account Name + Menu */}
+                  <View style={[styles.cardTopRow, { zIndex: 5 }]}>
+                    <View style={styles.cardBrandRow}>
+                      <CardMark
+                        icon={account.icon}
+                        brand={isCash ? BRAND_STYLES["brand:cash"] : brand}
+                        accentColor={accentColor}
+                        size={24}
+                      />
+                      <Text
+                        style={[styles.accountName, { color: titleColor }]}
+                        numberOfLines={1}
+                      >
+                        {account.name}
+                      </Text>
                     </View>
 
-                    <View style={styles.chipRightMeta}>
+                    <TouchableOpacity
+                      onPress={() => handleOpenWalletMenu(account)}
+                      hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+                      style={styles.cardMenuBtn}
+                    >
+                      <Ionicons
+                        name="ellipsis-vertical"
+                        size={14}
+                        color="rgba(255, 255, 255, 0.85)"
+                      />
+                    </TouchableOpacity>
+                  </View>
+
+                  {/* Middle Row */}
+                  {isCash ? (
+                    <View style={[styles.cashCleanMiddleRow, { zIndex: 5 }]}>
                       {isSelected && (
                         <View style={styles.activeFilterBadge}>
                           <Text style={styles.activeFilterBadgeText}>
@@ -1082,354 +1081,357 @@ export default function DashboardScreen({ onOpenCalendar }) {
                           </Text>
                         </View>
                       )}
-                      <Ionicons
-                        name="wifi"
-                        size={15}
-                        color="rgba(255, 255, 255, 0.78)"
-                        style={styles.contactlessIcon}
-                      />
-                    </View>
-                  </View>
-                )}
-
-                {/* Bottom Row */}
-                <View style={styles.cardBottomRow}>
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text style={styles.cardBalanceCaption}>
-                      {isCash
-                        ? "CASH ON HAND"
-                        : isSavings
-                          ? "VAULT BALANCE"
-                          : "AVAILABLE BALANCE"}
-                    </Text>
-                    <Text
-                      style={[
-                        styles.accountBalance,
-                        !hideBalances && isNegative && { color: "#FECACA" },
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {hideBalances
-                        ? "₱ ••••••"
-                        : formatCardCurrency(account.balance)}
-                    </Text>
-                  </View>
-
-                  {isCash ? (
-                    <View style={styles.cashMinimalRight}>
-                      <View style={styles.cashBillCoinRow}>
-                        <View style={styles.cashMiniBill}>
-                          <Text style={styles.cashMiniBillSymbol}>₱</Text>
-                        </View>
-                        <View style={styles.cashMiniCoin}>
-                          <Text style={styles.cashMiniCoinSymbol}>₱</Text>
-                        </View>
-                      </View>
-                      <Text style={styles.cashMinimalLabel} numberOfLines={1}>
-                        BILLS & COINS
-                      </Text>
                     </View>
                   ) : isSavings ? (
-                    <View style={styles.savingsBottomRight}>
-                      <View style={styles.savingsVaultMark}>
-                        <View style={styles.savingsVaultDot} />
+                    <View style={styles.savingsMiddleRow}>
+                      <View style={styles.savingsPill}>
+                        <Ionicons
+                          name="shield-checkmark-outline"
+                          size={11}
+                          color="#FDE68A"
+                        />
+                        <Text style={styles.savingsPillText}>
+                          RESERVE VAULT
+                        </Text>
                       </View>
-                      <Text
-                        style={styles.savingsRightCaption}
-                        numberOfLines={1}
-                      >
-                        VAULT FUND
-                      </Text>
+
+                      {isSelected && (
+                        <View style={styles.activeFilterBadge}>
+                          <Text style={styles.activeFilterBadgeText}>
+                            FILTERED
+                          </Text>
+                        </View>
+                      )}
                     </View>
                   ) : (
-                    <View style={styles.cardDigitsBox}>
-                      <Text style={styles.cardDigitsText}>•••• {lastFour}</Text>
-                      <View style={styles.cardCircles}>
-                        <View
-                          style={[
-                            styles.cardCircle,
-                            { backgroundColor: "#EF4444" },
-                          ]}
-                        />
-                        <View
-                          style={[
-                            styles.cardCircle,
-                            { backgroundColor: "#F59E0B", marginLeft: -6 },
-                          ]}
+                    <View style={styles.chipRow}>
+                      <View
+                        style={[
+                          styles.emvChip,
+                          chipType === "gold"
+                            ? styles.emvChipGold
+                            : styles.emvChipSilver,
+                        ]}
+                      >
+                        <View style={styles.emvLineHorizontal} />
+                        <View style={styles.emvLineVertical} />
+                      </View>
+
+                      <View style={styles.chipRightMeta}>
+                        {isSelected && (
+                          <View style={styles.activeFilterBadge}>
+                            <Text style={styles.activeFilterBadgeText}>
+                              FILTERED
+                            </Text>
+                          </View>
+                        )}
+                        <Ionicons
+                          name="wifi"
+                          size={15}
+                          color="rgba(255, 255, 255, 0.78)"
+                          style={styles.contactlessIcon}
                         />
                       </View>
                     </View>
                   )}
-                </View>
-              </ShimmeringAccountCard>
-            );
-          })}
-        </ScrollView>
 
-        {/* Search Bar */}
-        <View
-          style={[
-            styles.searchContainer,
-            { backgroundColor: theme.cardBg, borderColor: theme.border },
-          ]}
-        >
-          <Ionicons
-            name="search"
-            size={18}
-            color={theme.subText}
-            style={styles.searchIcon}
-          />
-          <TextInput
-            style={[styles.searchInput, { color: theme.text }]}
-            placeholder={
-              selectedWalletObj
-                ? `Search in ${selectedWalletObj.name}...`
-                : "Search category, note, wallet..."
-            }
-            placeholderTextColor={theme.subText}
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-          {searchQuery.length > 0 && (
-            <TouchableOpacity onPress={() => setSearchQuery("")}>
-              <Ionicons name="close-circle" size={18} color={theme.subText} />
-            </TouchableOpacity>
-          )}
-        </View>
+                  {/* Bottom Row */}
+                  <View style={[styles.cardBottomRow, { zIndex: 5 }]}>
+                    <View style={{ flex: 1, marginRight: 8 }}>
+                      <Text style={styles.cardBalanceCaption}>
+                        {isCash
+                          ? "CASH ON HAND"
+                          : isSavings
+                            ? "VAULT BALANCE"
+                            : "AVAILABLE BALANCE"}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.accountBalance,
+                          !hideBalances && isNegative && { color: "#FECACA" },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {hideBalances
+                          ? "₱ ••••••"
+                          : formatCardCurrency(account.balance)}
+                      </Text>
+                    </View>
 
-        {/* Filter Chips - Includes 'transfer' */}
-        <View style={styles.filterRow}>
-          {["all", "expense", "income", "transfer"].map((type) => (
-            <TouchableOpacity
-              key={type}
-              style={[
-                styles.filterChip,
-                { backgroundColor: theme.cardBg, borderColor: theme.border },
-                filterType === type && {
-                  backgroundColor: theme.primary,
-                  borderColor: theme.primary,
-                },
-              ]}
-              onPress={() => setFilterType(type)}
-              activeOpacity={0.8}
-            >
-              <Text
-                style={[
-                  styles.filterText,
-                  { color: theme.subText },
-                  filterType === type && styles.activeFilterText,
-                ]}
-              >
-                {type.charAt(0).toUpperCase() + type.slice(1)}
-              </Text>
-            </TouchableOpacity>
-          ))}
-        </View>
+                    {isCash ? (
+                      <View style={styles.cashCurrencyPill}>
+                        <Text style={styles.cashCurrencyPillText}>PHP</Text>
+                      </View>
+                    ) : isSavings ? (
+                      <View style={styles.savingsBottomRight}>
+                        <View style={styles.savingsVaultMark}>
+                          <View style={styles.savingsVaultDot} />
+                        </View>
+                        <Text
+                          style={styles.savingsRightCaption}
+                          numberOfLines={1}
+                        >
+                          VAULT FUND
+                        </Text>
+                      </View>
+                    ) : (
+                      <View style={styles.cardDigitsBox}>
+                        <Text style={styles.cardDigitsText}>
+                          •••• {lastFour}
+                        </Text>
+                        <View style={styles.cardCircles}>
+                          <View
+                            style={[
+                              styles.cardCircle,
+                              { backgroundColor: "#EF4444" },
+                            ]}
+                          />
+                          <View
+                            style={[
+                              styles.cardCircle,
+                              { backgroundColor: "#F59E0B", marginLeft: -6 },
+                            ]}
+                          />
+                        </View>
+                      </View>
+                    )}
+                  </View>
+                </ShimmeringAccountCard>
+              );
+            })}
+          </ScrollView>
 
-        {/* Recent Activity Header */}
-        <View style={styles.rowBetween}>
-          <View style={styles.activityTitleRow}>
-            <Text style={[styles.sectionTitle, { color: theme.text }]}>
-              {selectedWalletObj
-                ? `${selectedWalletObj.name} Activity`
-                : "Recent Activity"}
-            </Text>
-            {selectedWalletObj && (
+          {/* Search Bar */}
+          <View
+            style={[
+              styles.searchContainer,
+              { backgroundColor: theme.cardBg, borderColor: theme.border },
+            ]}
+          >
+            <Ionicons
+              name="search"
+              size={18}
+              color={theme.subText}
+              style={styles.searchIcon}
+            />
+            <TextInput
+              style={[styles.searchInput, { color: theme.text }]}
+              placeholder={
+                selectedWalletObj
+                  ? `Search in ${selectedWalletObj.name}...`
+                  : "Search category, note, wallet..."
+              }
+              placeholderTextColor={theme.subText}
+              value={searchQuery}
+              onChangeText={setSearchQuery}
+            />
+            {searchQuery.length > 0 && (
+              <TouchableOpacity onPress={() => setSearchQuery("")}>
+                <Ionicons name="close-circle" size={18} color={theme.subText} />
+              </TouchableOpacity>
+            )}
+          </View>
+
+          {/* Filter Chips - Includes 'transfer' */}
+          <View style={styles.filterRow}>
+            {["all", "expense", "income", "transfer"].map((type) => (
               <TouchableOpacity
+                key={type}
                 style={[
-                  styles.clearWalletPill,
-                  { backgroundColor: theme.cardBg, borderColor: theme.primary },
+                  styles.filterChip,
+                  {
+                    backgroundColor: theme.cardBg,
+                    borderColor: theme.border,
+                  },
+                  filterType === type && {
+                    backgroundColor: theme.primary,
+                    borderColor: theme.primary,
+                  },
                 ]}
-                onPress={resetWalletFilter}
+                onPress={() => setFilterType(type)}
                 activeOpacity={0.8}
               >
                 <Text
-                  style={[styles.clearWalletPillText, { color: theme.primary }]}
+                  style={[
+                    styles.filterText,
+                    { color: theme.subText },
+                    filterType === type && styles.activeFilterText,
+                  ]}
                 >
-                  All Wallets
-                </Text>
-                <Ionicons name="close" size={12} color={theme.primary} />
-              </TouchableOpacity>
-            )}
-          </View>
-
-          {filteredTransactions.length > TRANSACTION_LIMIT &&
-            !isSearchingOrFiltering && (
-              <TouchableOpacity
-                onPress={() => setShowAllTransactions(!showAllTransactions)}
-              >
-                <Text style={[styles.seeAllText, { color: theme.primary }]}>
-                  {showAllTransactions
-                    ? "Show Less"
-                    : `View All (${filteredTransactions.length})`}
+                  {type.charAt(0).toUpperCase() + type.slice(1)}
                 </Text>
               </TouchableOpacity>
-            )}
-        </View>
-        <Text style={[styles.sectionSubtitle, { color: theme.subText }]}>
-          Swipe any card left to Copy, Edit, or Delete
-        </Text>
-
-        {displayedTransactions.length === 0 ? (
-          <View
-            style={[
-              styles.emptyCard,
-              { backgroundColor: theme.cardBg, borderColor: theme.border },
-            ]}
-          >
-            <Text style={[styles.emptyText, { color: theme.subText }]}>
-              {selectedWalletObj
-                ? `No transactions found for ${selectedWalletObj.name}.`
-                : "No matching transactions found."}
-            </Text>
-            {selectedWalletObj && (
-              <TouchableOpacity
-                style={[styles.resetEmptyBtn, { borderColor: theme.primary }]}
-                onPress={resetWalletFilter}
-              >
-                <Text
-                  style={[styles.resetEmptyBtnText, { color: theme.primary }]}
-                >
-                  Show All Wallets
-                </Text>
-              </TouchableOpacity>
-            )}
+            ))}
           </View>
-        ) : showAllTransactions || isSearchingOrFiltering ? (
-          <View
-            style={[
-              styles.expandedActivityContainer,
-              {
-                backgroundColor: theme.cardBg,
-                borderColor: theme.border,
-              },
-            ]}
-          >
-            <ScrollView
-              nestedScrollEnabled={true}
-              showsVerticalScrollIndicator={true}
-              contentContainerStyle={styles.expandedActivityContent}
-              keyboardShouldPersistTaps="handled"
-            >
-              {displayedTransactions.map((item) => (
-                <SwipeableCard
-                  key={item.id}
-                  item={item}
-                  onEdit={handleEdit}
-                  onDelete={handleDelete}
-                  onDuplicate={handleDuplicate}
-                />
-              ))}
-            </ScrollView>
-          </View>
-        ) : (
-          displayedTransactions.map((item) => (
-            <SwipeableCard
-              key={item.id}
-              item={item}
-              onEdit={handleEdit}
-              onDelete={handleDelete}
-              onDuplicate={handleDuplicate}
-            />
-          ))
-        )}
-      </ScrollView>
 
-      {/* Floating Action Button */}
-      <TouchableOpacity
-        style={[styles.fab, { backgroundColor: theme.primary }]}
-        onPress={() => {
-          setSelectedTxForDuplicate(null);
-          setAddModalVisible(true);
-        }}
-        activeOpacity={0.85}
-      >
-        <Ionicons name="add" size={26} color="#FFFFFF" />
-      </TouchableOpacity>
-
-      {/* Custom Wallet Action Sheet Modal */}
-      <Modal
-        visible={walletActionModalVisible}
-        transparent={true}
-        animationType="fade"
-        onRequestClose={() => setWalletActionModalVisible(false)}
-      >
-        <TouchableOpacity
-          style={styles.sheetOverlay}
-          activeOpacity={1}
-          onPress={() => setWalletActionModalVisible(false)}
-        >
-          <View
-            style={[
-              styles.sheetContent,
-              { backgroundColor: theme.cardBg, borderColor: theme.border },
-            ]}
-          >
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                marginBottom: 2,
-                gap: 8,
-              }}
-            >
-              <CardMark
-                icon={activeWallet?.icon}
-                brand={activeWalletVisual?.brand}
-                accentColor={activeWalletVisual?.accentColor || theme.primary}
-                size={24}
-              />
-              <Text style={[styles.sheetTitle, { color: theme.text }]}>
-                {activeWallet?.name}
+          {/* Recent Activity Header */}
+          <View style={styles.rowBetween}>
+            <View style={styles.activityTitleRow}>
+              <Text style={[styles.sectionTitle, { color: theme.text }]}>
+                {selectedWalletObj
+                  ? `${selectedWalletObj.name} Activity`
+                  : "Recent Activity"}
               </Text>
-            </View>
-            <Text style={[styles.sheetSubtitle, { color: theme.subText }]}>
-              Manage wallet options & position
-            </Text>
-
-            <View style={styles.sheetActionList}>
-              <TouchableOpacity
-                style={[
-                  styles.sheetActionItem,
-                  { backgroundColor: theme.inputBg, borderColor: theme.border },
-                ]}
-                onPress={() => {
-                  setWalletActionModalVisible(false);
-                  if (activeWallet) {
-                    setSelectedWalletId(activeWallet.id);
-                    setShowAllTransactions(false);
-                  }
-                }}
-              >
-                <Ionicons
-                  name="filter-outline"
-                  size={16}
-                  color={theme.primary}
-                />
-                <Text style={[styles.sheetActionText, { color: theme.text }]}>
-                  Filter Activity by Wallet
-                </Text>
-              </TouchableOpacity>
-
-              {activeWalletIndex > 0 && (
+              {selectedWalletObj && (
                 <TouchableOpacity
                   style={[
-                    styles.sheetActionItem,
+                    styles.clearWalletPill,
                     {
-                      backgroundColor: theme.inputBg,
-                      borderColor: theme.border,
+                      backgroundColor: theme.cardBg,
+                      borderColor: theme.primary,
                     },
                   ]}
-                  onPress={handleMoveLeft}
+                  onPress={resetWalletFilter}
+                  activeOpacity={0.8}
                 >
-                  <Ionicons name="arrow-back" size={16} color={theme.primary} />
-                  <Text style={[styles.sheetActionText, { color: theme.text }]}>
-                    Move Left
+                  <Text
+                    style={[
+                      styles.clearWalletPillText,
+                      { color: theme.primary },
+                    ]}
+                  >
+                    All Wallets
+                  </Text>
+                  <Ionicons name="close" size={12} color={theme.primary} />
+                </TouchableOpacity>
+              )}
+            </View>
+
+            {filteredTransactions.length > TRANSACTION_LIMIT &&
+              !isSearchingOrFiltering && (
+                <TouchableOpacity
+                  onPress={() => setShowAllTransactions(!showAllTransactions)}
+                >
+                  <Text style={[styles.seeAllText, { color: theme.primary }]}>
+                    {showAllTransactions
+                      ? "Show Less"
+                      : `View All (${filteredTransactions.length})`}
                   </Text>
                 </TouchableOpacity>
               )}
+          </View>
+          <Text style={[styles.sectionSubtitle, { color: theme.subText }]}>
+            Swipe any card left to Copy, Edit, or Delete
+          </Text>
 
-              {activeWalletIndex < accounts.length - 1 && (
+          {displayedTransactions.length === 0 ? (
+            <View
+              style={[
+                styles.emptyCard,
+                { backgroundColor: theme.cardBg, borderColor: theme.border },
+              ]}
+            >
+              <Text style={[styles.emptyText, { color: theme.subText }]}>
+                {selectedWalletObj
+                  ? `No transactions found for ${selectedWalletObj.name}.`
+                  : "No matching transactions found."}
+              </Text>
+              {selectedWalletObj && (
+                <TouchableOpacity
+                  style={[styles.resetEmptyBtn, { borderColor: theme.primary }]}
+                  onPress={resetWalletFilter}
+                >
+                  <Text
+                    style={[styles.resetEmptyBtnText, { color: theme.primary }]}
+                  >
+                    Show All Wallets
+                  </Text>
+                </TouchableOpacity>
+              )}
+            </View>
+          ) : showAllTransactions || isSearchingOrFiltering ? (
+            <View
+              style={[
+                styles.expandedActivityContainer,
+                {
+                  backgroundColor: theme.cardBg,
+                  borderColor: theme.border,
+                },
+              ]}
+            >
+              <ScrollView
+                nestedScrollEnabled={true}
+                showsVerticalScrollIndicator={true}
+                contentContainerStyle={styles.expandedActivityContent}
+                keyboardShouldPersistTaps="handled"
+              >
+                {displayedTransactions.map((item) => (
+                  <SwipeableCard
+                    key={item.id}
+                    item={item}
+                    onEdit={handleEdit}
+                    onDelete={handleDelete}
+                    onDuplicate={handleDuplicate}
+                  />
+                ))}
+              </ScrollView>
+            </View>
+          ) : (
+            displayedTransactions.map((item) => (
+              <SwipeableCard
+                key={item.id}
+                item={item}
+                onEdit={handleEdit}
+                onDelete={handleDelete}
+                onDuplicate={handleDuplicate}
+              />
+            ))
+          )}
+        </ScrollView>
+
+        {/* Floating Action Button */}
+        <TouchableOpacity
+          style={[styles.fab, { backgroundColor: theme.primary }]}
+          onPress={() => {
+            setSelectedTxForDuplicate(null);
+            setAddModalVisible(true);
+          }}
+          activeOpacity={0.85}
+        >
+          <Ionicons name="add" size={26} color="#FFFFFF" />
+        </TouchableOpacity>
+
+        {/* Custom Wallet Action Sheet Modal */}
+        <Modal
+          visible={walletActionModalVisible}
+          transparent={true}
+          animationType="fade"
+          onRequestClose={() => setWalletActionModalVisible(false)}
+        >
+          <TouchableOpacity
+            style={styles.sheetOverlay}
+            activeOpacity={1}
+            onPress={() => setWalletActionModalVisible(false)}
+          >
+            <View
+              style={[
+                styles.sheetContent,
+                { backgroundColor: theme.cardBg, borderColor: theme.border },
+              ]}
+            >
+              <View
+                style={{
+                  flexDirection: "row",
+                  alignItems: "center",
+                  marginBottom: 2,
+                  gap: 8,
+                }}
+              >
+                <CardMark
+                  icon={activeWallet?.icon}
+                  brand={activeWalletVisual?.brand}
+                  accentColor={activeWalletVisual?.accentColor || theme.primary}
+                  size={24}
+                />
+                <Text style={[styles.sheetTitle, { color: theme.text }]}>
+                  {activeWallet?.name}
+                </Text>
+              </View>
+              <Text style={[styles.sheetSubtitle, { color: theme.subText }]}>
+                Manage wallet options & position
+              </Text>
+
+              <View style={styles.sheetActionList}>
                 <TouchableOpacity
                   style={[
                     styles.sheetActionItem,
@@ -1438,178 +1440,308 @@ export default function DashboardScreen({ onOpenCalendar }) {
                       borderColor: theme.border,
                     },
                   ]}
-                  onPress={handleMoveRight}
+                  onPress={() => {
+                    setWalletActionModalVisible(false);
+                    if (activeWallet) {
+                      setSelectedWalletId(activeWallet.id);
+                      setShowAllTransactions(false);
+                    }
+                  }}
                 >
                   <Ionicons
-                    name="arrow-forward"
+                    name="filter-outline"
                     size={16}
                     color={theme.primary}
                   />
                   <Text style={[styles.sheetActionText, { color: theme.text }]}>
-                    Move Right
+                    Filter Activity by Wallet
                   </Text>
                 </TouchableOpacity>
-              )}
 
-              <TouchableOpacity
-                style={[
-                  styles.sheetActionItem,
-                  { backgroundColor: theme.inputBg, borderColor: theme.border },
-                ]}
-                onPress={handleTriggerEdit}
-              >
-                <Ionicons
-                  name="create-outline"
-                  size={16}
-                  color={theme.primary}
-                />
-                <Text style={[styles.sheetActionText, { color: theme.text }]}>
-                  Edit Wallet
-                </Text>
-              </TouchableOpacity>
+                {activeWalletIndex > 0 && (
+                  <TouchableOpacity
+                    style={[
+                      styles.sheetActionItem,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.border,
+                      },
+                    ]}
+                    onPress={handleMoveLeft}
+                  >
+                    <Ionicons
+                      name="arrow-back"
+                      size={16}
+                      color={theme.primary}
+                    />
+                    <Text
+                      style={[styles.sheetActionText, { color: theme.text }]}
+                    >
+                      Move Left
+                    </Text>
+                  </TouchableOpacity>
+                )}
 
-              <TouchableOpacity
-                style={[
-                  styles.sheetActionItem,
-                  {
-                    backgroundColor: "rgba(239, 68, 68, 0.1)",
-                    borderColor: "#EF4444",
-                  },
-                ]}
-                onPress={handleTriggerDelete}
-              >
-                <Ionicons name="trash-outline" size={16} color="#EF4444" />
-                <Text style={[styles.sheetActionText, { color: "#EF4444" }]}>
-                  Delete Wallet
-                </Text>
-              </TouchableOpacity>
+                {activeWalletIndex < accounts.length - 1 && (
+                  <TouchableOpacity
+                    style={[
+                      styles.sheetActionItem,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.border,
+                      },
+                    ]}
+                    onPress={handleMoveRight}
+                  >
+                    <Ionicons
+                      name="arrow-forward"
+                      size={16}
+                      color={theme.primary}
+                    />
+                    <Text
+                      style={[styles.sheetActionText, { color: theme.text }]}
+                    >
+                      Move Right
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
+                <TouchableOpacity
+                  style={[
+                    styles.sheetActionItem,
+                    {
+                      backgroundColor: theme.inputBg,
+                      borderColor: theme.border,
+                    },
+                  ]}
+                  onPress={handleTriggerEdit}
+                >
+                  <Ionicons
+                    name="create-outline"
+                    size={16}
+                    color={theme.primary}
+                  />
+                  <Text style={[styles.sheetActionText, { color: theme.text }]}>
+                    Edit Wallet
+                  </Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={[
+                    styles.sheetActionItem,
+                    {
+                      backgroundColor: "rgba(239, 68, 68, 0.1)",
+                      borderColor: "#EF4444",
+                    },
+                  ]}
+                  onPress={handleTriggerDelete}
+                >
+                  <Ionicons name="trash-outline" size={16} color="#EF4444" />
+                  <Text style={[styles.sheetActionText, { color: "#EF4444" }]}>
+                    Delete Wallet
+                  </Text>
+                </TouchableOpacity>
+              </View>
             </View>
-          </View>
-        </TouchableOpacity>
-      </Modal>
+          </TouchableOpacity>
+        </Modal>
 
-      {/* --- CUSTOM IN-APP ALERT DIALOG --- */}
-      <Modal
-        transparent={true}
-        visible={customAlert.visible}
-        animationType="fade"
-        onRequestClose={() =>
-          setCustomAlert({ ...customAlert, visible: false })
-        }
-      >
-        <View style={styles.alertOverlay}>
-          <View
-            style={[
-              styles.alertBox,
-              { backgroundColor: theme.cardBg, borderColor: theme.border },
-            ]}
-          >
-            <Text style={[styles.alertTitle, { color: theme.text }]}>
-              {customAlert.title}
-            </Text>
-            <Text style={[styles.alertMessage, { color: theme.subText }]}>
-              {customAlert.message}
-            </Text>
+        {/* --- CUSTOM IN-APP ALERT DIALOG --- */}
+        <Modal
+          transparent={true}
+          visible={customAlert.visible}
+          animationType="fade"
+          onRequestClose={() =>
+            setCustomAlert({ ...customAlert, visible: false })
+          }
+        >
+          <View style={styles.alertOverlay}>
+            <View
+              style={[
+                styles.alertBox,
+                { backgroundColor: theme.cardBg, borderColor: theme.border },
+              ]}
+            >
+              <Text style={[styles.alertTitle, { color: theme.text }]}>
+                {customAlert.title}
+              </Text>
+              <Text style={[styles.alertMessage, { color: theme.subText }]}>
+                {customAlert.message}
+              </Text>
 
-            <View style={styles.alertButtonRow}>
-              {customAlert.isConfirm && (
+              <View style={styles.alertButtonRow}>
+                {customAlert.isConfirm && (
+                  <TouchableOpacity
+                    style={[
+                      styles.alertBtn,
+                      {
+                        backgroundColor: theme.inputBg,
+                        borderColor: theme.border,
+                        borderWidth: 1,
+                        flex: 1,
+                      },
+                    ]}
+                    onPress={() =>
+                      setCustomAlert({
+                        visible: false,
+                        title: "",
+                        message: "",
+                        isConfirm: false,
+                        onConfirm: null,
+                      })
+                    }
+                    activeOpacity={0.8}
+                  >
+                    <Text style={[styles.alertBtnText, { color: theme.text }]}>
+                      Cancel
+                    </Text>
+                  </TouchableOpacity>
+                )}
+
                 <TouchableOpacity
                   style={[
                     styles.alertBtn,
                     {
-                      backgroundColor: theme.inputBg,
-                      borderColor: theme.border,
-                      borderWidth: 1,
+                      backgroundColor: customAlert.isConfirm
+                        ? "#EF4444"
+                        : theme.primary,
                       flex: 1,
                     },
                   ]}
-                  onPress={() =>
+                  onPress={() => {
+                    const action = customAlert.onConfirm;
                     setCustomAlert({
                       visible: false,
                       title: "",
                       message: "",
                       isConfirm: false,
                       onConfirm: null,
-                    })
-                  }
-                  activeOpacity={0.8}
+                    });
+                    if (action) action();
+                  }}
+                  activeOpacity={0.85}
                 >
-                  <Text style={[styles.alertBtnText, { color: theme.text }]}>
-                    Cancel
+                  <Text style={styles.alertBtnText}>
+                    {customAlert.isConfirm ? "Delete" : "OK"}
                   </Text>
                 </TouchableOpacity>
-              )}
-
-              <TouchableOpacity
-                style={[
-                  styles.alertBtn,
-                  {
-                    backgroundColor: customAlert.isConfirm
-                      ? "#EF4444"
-                      : theme.primary,
-                    flex: 1,
-                  },
-                ]}
-                onPress={() => {
-                  const action = customAlert.onConfirm;
-                  setCustomAlert({
-                    visible: false,
-                    title: "",
-                    message: "",
-                    isConfirm: false,
-                    onConfirm: null,
-                  });
-                  if (action) action();
-                }}
-                activeOpacity={0.85}
-              >
-                <Text style={styles.alertBtnText}>
-                  {customAlert.isConfirm ? "Delete" : "OK"}
-                </Text>
-              </TouchableOpacity>
+              </View>
             </View>
           </View>
-        </View>
+        </Modal>
+
+        {/* Modals */}
+        <AddTransactionModal
+          visible={addModalVisible}
+          initialData={selectedTxForDuplicate}
+          onClose={() => {
+            setAddModalVisible(false);
+            setSelectedTxForDuplicate(null);
+          }}
+          onSuccess={loadDashboardData}
+        />
+
+        <EditTransactionModal
+          visible={editModalVisible}
+          transaction={selectedTx}
+          onClose={() => setEditModalVisible(false)}
+          onSuccess={loadDashboardData}
+        />
+
+        <AddAccountModal
+          visible={accountModalVisible}
+          onClose={() => setAccountModalVisible(false)}
+          onSuccess={loadDashboardData}
+        />
+
+        <EditAccountModal
+          visible={editAccountModalVisible}
+          account={selectedAccount}
+          onClose={() => setEditAccountModalVisible(false)}
+          onSuccess={loadDashboardData}
+        />
+
+        <TransferModal
+          visible={transferModalVisible}
+          onClose={() => setTransferModalVisible(false)}
+          accounts={accounts}
+          onTransferSuccess={loadDashboardData}
+          theme={theme}
+        />
+      </Animated.View>
+      {/* Vault Layer (scales & fades symmetrically on Unlock & Lock) */}
+      {isVaultOpen && (
+        <Animated.View
+          style={[
+            StyleSheet.absoluteFill,
+            {
+              backgroundColor: theme.bg,
+              opacity: vaultOpacity,
+              transform: [{ scale: vaultScale }],
+              zIndex: 20,
+            },
+          ]}
+        >
+          <VaultScreen
+            accounts={accounts}
+            onLockAndFlipBack={handleFlipToDashboard}
+            onVaultDataChanged={loadDashboardData}
+          />
+        </Animated.View>
+      )}
+
+      {/* Full-Screen Privacy Veil + Center Lock / Unlock Cue */}
+      <Modal
+        visible={lockBadgeMode !== null}
+        transparent
+        animationType="none"
+        statusBarTranslucent
+      >
+        <Animated.View
+          style={[
+            styles.centerBadgeOverlay,
+            {
+              backgroundColor: theme.bg,
+              opacity: badgeOpacity,
+            },
+          ]}
+          pointerEvents="none"
+        >
+          <Animated.View
+            style={[
+              styles.floatingLockContainer,
+              { transform: [{ scale: badgeScale }] },
+            ]}
+          >
+            <View
+              style={[
+                styles.centerBadgeIconWrap,
+                {
+                  backgroundColor: lockBadgeClosed
+                    ? theme.primary
+                    : theme.cardBg,
+                  borderColor: lockBadgeClosed ? theme.primary : theme.border,
+                },
+              ]}
+            >
+              <Ionicons
+                name={lockBadgeClosed ? "lock-closed" : "lock-open-outline"}
+                size={30}
+                color={lockBadgeClosed ? "#FFFFFF" : theme.primary}
+              />
+            </View>
+            <Text style={[styles.centerBadgeText, { color: theme.text }]}>
+              {lockBadgeMode === "unlocking"
+                ? lockBadgeClosed
+                  ? "Unlocking..."
+                  : "Vault Unlocked"
+                : lockBadgeClosed
+                  ? "Vault Locked"
+                  : "Locking..."}
+            </Text>
+          </Animated.View>
+        </Animated.View>
       </Modal>
-
-      {/* Modals */}
-      <AddTransactionModal
-        visible={addModalVisible}
-        initialData={selectedTxForDuplicate}
-        onClose={() => {
-          setAddModalVisible(false);
-          setSelectedTxForDuplicate(null);
-        }}
-        onSuccess={loadDashboardData}
-      />
-
-      <EditTransactionModal
-        visible={editModalVisible}
-        transaction={selectedTx}
-        onClose={() => setEditModalVisible(false)}
-        onSuccess={loadDashboardData}
-      />
-
-      <AddAccountModal
-        visible={accountModalVisible}
-        onClose={() => setAccountModalVisible(false)}
-        onSuccess={loadDashboardData}
-      />
-
-      <EditAccountModal
-        visible={editAccountModalVisible}
-        account={selectedAccount}
-        onClose={() => setEditAccountModalVisible(false)}
-        onSuccess={loadDashboardData}
-      />
-
-      <TransferModal
-        visible={transferModalVisible}
-        onClose={() => setTransferModalVisible(false)}
-        accounts={accounts}
-        onTransferSuccess={loadDashboardData}
-        theme={theme}
-      />
     </View>
   );
 }
@@ -1725,6 +1857,26 @@ const styles = StyleSheet.create({
     backgroundColor: "rgba(255, 255, 255, 0.08)",
     transform: [{ rotate: "24deg" }],
   },
+
+  // Cute & Uplifting Mint-Emerald Wallet Styles (Cash Account)
+  walletMintGlow: {
+    position: "absolute",
+    top: -32,
+    left: -18,
+    width: 135,
+    height: 115,
+    borderRadius: 65,
+    backgroundColor: "rgba(52, 211, 153, 0.22)",
+  },
+  walletMintBubble: {
+    position: "absolute",
+    top: 14,
+    right: 36,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: "rgba(253, 224, 71, 0.12)",
+  },
   walletBackStitch: {
     position: "absolute",
     top: 4,
@@ -1734,258 +1886,57 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: "rgba(148, 163, 184, 0.32)",
+    borderColor: "rgba(167, 243, 208, 0.45)",
   },
-  pesoBill100: {
+  walletSnapStrap: {
     position: "absolute",
-    top: 25,
-    right: 9,
-    width: 80,
-    height: 62,
-    borderRadius: 4,
-    backgroundColor: "#6D28D9",
+    right: -2,
+    top: 41,
+    width: 38,
+    height: 24,
+    borderTopLeftRadius: 12,
+    borderBottomLeftRadius: 12,
+    backgroundColor: "#047857",
     borderWidth: 1,
-    borderColor: "#FAF5FF",
-    transform: [{ rotate: "10deg" }],
-    overflow: "hidden",
-    elevation: 2,
-    shadowColor: "#000",
-    shadowOffset: { width: -1, height: 1 },
-    shadowOpacity: 0.35,
-    shadowRadius: 2,
-  },
-  pesoBodyLight100: {
-    position: "absolute",
-    top: 14,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#A855F7",
-    opacity: 0.65,
-  },
-  pesoGuillocheWave100: {
-    position: "absolute",
-    top: 8,
-    left: -10,
-    width: 70,
-    height: 45,
-    borderRadius: 24,
-    borderWidth: 4,
-    borderColor: "rgba(243, 232, 255, 0.16)",
-  },
-  pesoBill500: {
-    position: "absolute",
-    top: 22,
-    right: 23,
-    width: 84,
-    height: 64,
-    borderRadius: 4,
-    backgroundColor: "#D97706",
-    borderWidth: 1,
-    borderColor: "#FFFBEB",
-    transform: [{ rotate: "1deg" }],
-    overflow: "hidden",
-    elevation: 3,
-    shadowColor: "#000",
-    shadowOffset: { width: -1, height: 1 },
-    shadowOpacity: 0.4,
-    shadowRadius: 2,
-  },
-  pesoBodyLight500: {
-    position: "absolute",
-    top: 14,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#FDE047",
-    opacity: 0.72,
-  },
-  pesoGuillocheWave500: {
-    position: "absolute",
-    top: 8,
-    left: -10,
-    width: 72,
-    height: 46,
-    borderRadius: 24,
-    borderWidth: 4,
-    borderColor: "rgba(254, 252, 232, 0.28)",
-  },
-  pesoBill1000: {
-    position: "absolute",
-    top: 24,
-    right: 38,
-    width: 88,
-    height: 66,
-    borderRadius: 4,
-    backgroundColor: "#0369A1",
-    borderWidth: 1,
-    borderColor: "#F0F9FF",
-    transform: [{ rotate: "-8deg" }],
-    overflow: "hidden",
-    elevation: 4,
-    shadowColor: "#000",
-    shadowOffset: { width: -1, height: 1 },
-    shadowOpacity: 0.45,
-    shadowRadius: 2.5,
-  },
-  pesoBodyLight1000: {
-    position: "absolute",
-    top: 14,
-    left: 14,
-    right: 0,
-    bottom: 0,
-    backgroundColor: "#38BDF8",
-    opacity: 0.58,
-  },
-  pesoGuillocheWave1000: {
-    position: "absolute",
-    top: 10,
-    left: 10,
-    width: 68,
-    height: 46,
-    borderRadius: 24,
-    borderWidth: 4,
-    borderColor: "rgba(224, 242, 254, 0.2)",
-  },
-  pesoLeftPaperEdge: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    left: 0,
-    width: 14,
-    backgroundColor: "#F8FAFC",
-    borderRightWidth: 0.8,
-    borderRightColor: "rgba(15, 23, 42, 0.14)",
+    borderRightWidth: 0,
+    borderColor: "rgba(167, 243, 208, 0.55)",
     justifyContent: "center",
-    alignItems: "center",
+    paddingLeft: 6,
+    zIndex: 4,
+    elevation: 5,
+    shadowColor: "#000",
+    shadowOffset: { width: -1, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
   },
-  pesoVerticalSerial: {
-    fontSize: 4.5,
-    fontWeight: "800",
-    color: "#1E293B",
-    letterSpacing: 0.3,
-    transform: [{ rotate: "-90deg" }],
-    width: 34,
-    textAlign: "center",
-  },
-  pesoHeaderRepublic: {
-    position: "absolute",
-    top: 3.5,
-    left: 17,
-    fontSize: 3.6,
-    fontWeight: "800",
-    color: "rgba(240, 249, 255, 0.88)",
-    letterSpacing: 0.2,
-  },
-  pesoInnerFrame: {
+  walletSnapStrapStitch: {
     position: "absolute",
     top: 2.5,
     bottom: 2.5,
-    left: 2.5,
-    right: 2.5,
-    borderRadius: 2.5,
-    borderWidth: 0.7,
-    borderColor: "rgba(255, 255, 255, 0.45)",
+    left: 3,
+    right: 0,
+    borderTopLeftRadius: 9.5,
+    borderBottomLeftRadius: 9.5,
+    borderWidth: 0.8,
+    borderRightWidth: 0,
+    borderStyle: "dashed",
+    borderColor: "rgba(236, 253, 245, 0.5)",
   },
-  pesoInnerFrameWithMargin: {
-    position: "absolute",
-    top: 2.5,
-    bottom: 2.5,
-    left: 16.5,
-    right: 2.5,
-    borderRadius: 2.5,
-    borderWidth: 0.7,
-    borderColor: "rgba(255, 255, 255, 0.48)",
-  },
-  pesoSealCircle: {
-    position: "absolute",
-    top: 15,
-    left: 21,
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    backgroundColor: "rgba(255, 255, 255, 0.15)",
-    borderWidth: 0.9,
-    borderColor: "rgba(255, 255, 255, 0.4)",
+  walletSnapRivet: {
+    width: 13,
+    height: 13,
+    borderRadius: 6.5,
+    backgroundColor: "#FACC15",
+    borderWidth: 1.2,
+    borderColor: "#FEF9C3",
     justifyContent: "center",
     alignItems: "center",
   },
-  pesoBaybayinGlyph: {
-    fontSize: 9,
-    fontWeight: "800",
-    color: "rgba(255, 255, 255, 0.78)",
-  },
-  pesoPolymerClearWindow: {
-    position: "absolute",
-    top: 17,
-    right: 17,
-    width: 11,
-    height: 16,
-    borderRadius: 5.5,
-    backgroundColor: "#141518",
-    borderWidth: 1,
-    borderColor: "rgba(186, 230, 253, 0.85)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  pesoPolymerRosette: {
-    width: 5,
-    height: 5,
-    borderRadius: 2.5,
-    backgroundColor: "rgba(253, 224, 71, 0.75)",
-  },
-  pesoSecurityStrip: {
-    position: "absolute",
-    top: 0,
-    bottom: 0,
-    right: 11,
-    width: 3.5,
-    backgroundColor: "rgba(254, 240, 138, 0.35)",
-    borderLeftWidth: 0.4,
-    borderRightWidth: 0.4,
-    borderColor: "rgba(255, 255, 255, 0.7)",
-    justifyContent: "space-evenly",
-    alignItems: "center",
-    paddingVertical: 3,
-  },
-  pesoThreadDash: {
-    width: 2.8,
-    height: 2.2,
-    backgroundColor: "#B45309",
-    opacity: 0.75,
-  },
-  pesoCornerDenom1000: {
-    position: "absolute",
-    top: 3,
-    right: 4,
-    color: "#FFFFFF",
-    fontSize: 10.5,
+  walletCoinFace: {
+    fontSize: 7.5,
     fontWeight: "900",
-    letterSpacing: -0.4,
-    textShadowColor: "rgba(3, 105, 161, 0.9)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 1.5,
-  },
-  pesoCornerDenom500: {
-    position: "absolute",
-    top: 3,
-    right: 4.5,
-    color: "#451A03",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: -0.4,
-  },
-  pesoCornerDenom100: {
-    position: "absolute",
-    top: 3,
-    right: 4.5,
-    color: "#FFFFFF",
-    fontSize: 10,
-    fontWeight: "900",
-    letterSpacing: -0.4,
-    textShadowColor: "rgba(76, 29, 149, 0.85)",
-    textShadowOffset: { width: 0, height: 1 },
-    textShadowRadius: 1.5,
+    color: "#713F12",
+    lineHeight: 8.5,
   },
   walletFrontPocket: {
     position: "absolute",
@@ -1993,15 +1944,16 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     height: 68,
-    backgroundColor: "#1F2127",
-    borderTopLeftRadius: 14,
-    borderTopRightRadius: 14,
+    backgroundColor: "#059669",
+    borderTopLeftRadius: 15,
+    borderTopRightRadius: 15,
     borderTopWidth: 1.5,
-    borderTopColor: "#3F4451",
+    borderTopColor: "#6EE7B7",
+    zIndex: 3,
     elevation: 4,
-    shadowColor: "#000",
+    shadowColor: "#022C22",
     shadowOffset: { width: 0, height: -2 },
-    shadowOpacity: 0.45,
+    shadowOpacity: 0.35,
     shadowRadius: 4,
   },
   walletPocketTopRim: {
@@ -2010,7 +1962,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     height: 1.5,
-    backgroundColor: "rgba(255, 255, 255, 0.14)",
+    backgroundColor: "rgba(236, 253, 245, 0.35)",
   },
   walletPocketStitch: {
     position: "absolute",
@@ -2018,42 +1970,50 @@ const styles = StyleSheet.create({
     left: 6,
     right: 6,
     bottom: 4,
-    borderTopLeftRadius: 10,
-    borderTopRightRadius: 10,
+    borderTopLeftRadius: 11,
+    borderTopRightRadius: 11,
     borderBottomLeftRadius: 11,
     borderBottomRightRadius: 11,
     borderWidth: 1,
     borderStyle: "dashed",
-    borderColor: "rgba(203, 213, 225, 0.36)",
+    borderColor: "rgba(236, 253, 245, 0.48)",
   },
   walletThumbNotch: {
     position: "absolute",
     top: -1,
     alignSelf: "center",
-    width: 42,
-    height: 9,
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    backgroundColor: "#141518",
-    borderBottomWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    borderColor: "#3F4451",
+    width: 40,
+    height: 10,
+    borderBottomLeftRadius: 14,
+    borderBottomRightRadius: 14,
+    backgroundColor: "#064E3B",
+    borderBottomWidth: 1.2,
+    borderLeftWidth: 1.2,
+    borderRightWidth: 1.2,
+    borderColor: "#6EE7B7",
   },
   cashCurrencyPill: {
-    backgroundColor: "rgba(0, 0, 0, 0.34)",
-    paddingHorizontal: 7,
+    backgroundColor: "rgba(6, 78, 59, 0.55)",
+    paddingHorizontal: 8,
     paddingVertical: 2.5,
-    borderRadius: 5,
+    borderRadius: 6,
     borderWidth: 1,
-    borderColor: "rgba(203, 213, 225, 0.28)",
+    borderColor: "rgba(167, 243, 208, 0.5)",
   },
   cashCurrencyPillText: {
-    color: "#E2E8F0",
+    color: "#ECFDF5",
     fontSize: 8,
     fontWeight: "800",
     letterSpacing: 0.7,
   },
+  cashCleanMiddleRow: {
+    minHeight: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "flex-end",
+  },
+
+  // Bank & E-Wallet Card Artwork Styles
   gcashTriangle: {
     position: "absolute",
     right: -18,
@@ -2186,6 +2146,8 @@ const styles = StyleSheet.create({
     borderColor: "rgba(251, 191, 36, 0.35)",
     transform: [{ rotate: "45deg" }],
   },
+
+  // Savings / Vault Card Artwork Styles
   savingsVaultCircleOuter: {
     position: "absolute",
     right: -22,
@@ -2206,57 +2168,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderStyle: "dashed",
     borderColor: "rgba(255, 255, 255, 0.16)",
-  },
-  cashCleanMiddleRow: {
-    minHeight: 18,
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "flex-end",
-  },
-  cashMinimalRight: {
-    alignItems: "flex-end",
-  },
-  cashBillCoinRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    marginBottom: 3,
-  },
-  cashMiniBill: {
-    width: 24,
-    height: 14,
-    borderRadius: 3,
-    backgroundColor: "rgba(255, 255, 255, 0.16)",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.35)",
-    justifyContent: "center",
-    alignItems: "center",
-    marginRight: 5,
-  },
-  cashMiniBillSymbol: {
-    color: "#FFFFFF",
-    fontSize: 8.5,
-    fontWeight: "800",
-  },
-  cashMiniCoin: {
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
-    backgroundColor: "#FBBF24",
-    borderWidth: 1,
-    borderColor: "rgba(255, 255, 255, 0.55)",
-    justifyContent: "center",
-    alignItems: "center",
-  },
-  cashMiniCoinSymbol: {
-    color: "#1E293B",
-    fontSize: 8.5,
-    fontWeight: "900",
-  },
-  cashMinimalLabel: {
-    color: "rgba(255, 255, 255, 0.78)",
-    fontSize: 8,
-    fontWeight: "700",
-    letterSpacing: 0.6,
   },
   savingsOuterDial: {
     position: "absolute",
@@ -2337,6 +2248,8 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     letterSpacing: 0.6,
   },
+
+  // Shared Card Layout Styles
   cardTopRow: {
     flexDirection: "row",
     justifyContent: "space-between",
@@ -2470,6 +2383,8 @@ const styles = StyleSheet.create({
     borderRadius: 7,
     opacity: 0.88,
   },
+
+  // Recent Activity & Filters
   activityTitleRow: {
     flexDirection: "row",
     alignItems: "center",
@@ -2540,6 +2455,8 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.2,
     shadowRadius: 4,
   },
+
+  // Action Sheet & Custom Alert Styles
   sheetOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.5)",
@@ -2567,8 +2484,6 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   sheetActionText: { fontSize: 14, fontWeight: "600" },
-
-  // Custom Alert Styles
   alertOverlay: {
     flex: 1,
     backgroundColor: "rgba(0,0,0,0.65)",
@@ -2625,5 +2540,38 @@ const styles = StyleSheet.create({
   },
   expandedActivityContent: {
     padding: 8,
+  },
+
+  // Vault Privacy Veil & Center Padlock Styles
+  centerBadgeOverlay: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: "100%",
+    height: "100%",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 999,
+    elevation: 99,
+  },
+  floatingLockContainer: {
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  centerBadgeIconWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 1.5,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  centerBadgeText: {
+    fontSize: 15,
+    fontWeight: "700",
+    letterSpacing: 0.3,
   },
 });
